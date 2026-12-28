@@ -1,0 +1,2630 @@
+{
+  "base": "https://odin.example.com",
+  "tenant": "tnt_a",
+  "kind": "run",
+  "keys": [
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "-pUgG5a_4ZtdHWxgKcOFNUPJjoxsB1uTfNnXCM9c_lA",
+      "y": "TRNMi3P_sSysXG6Lvf9AUirMLl3_9N4St-mBF7n0g1k",
+      "kid": "2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw",
+      "alg": "ES256",
+      "use": "sig"
+    }
+  ],
+  "statements": [
+    {
+      "payload": "eyJ2IjoxLCJpc3MiOiJodHRwczovL29kaW4uZXhhbXBsZS5jb20vZm9yc2V0aSIsInRpZCI6InRudF9hIiwiZXBvY2giOjEsInJlYXNvbiI6ImZpcnN0IiwiYXQiOjE3OTg0MDAwMDAsImtpZCI6IjJVdWc2ejJHb3ZSV2hiUGFWdWxtU3V0LUxEU0cxV0NVYXJLY0VBMzJaSHciLCJqd2siOnsia3R5IjoiRUMiLCJjcnYiOiJQLTI1NiIsIngiOiItcFVnRzVhXzRadGRIV3hnS2NPRk5VUEpqb3hzQjF1VGZOblhDTTljX2xBIiwieSI6IlRSTk1pM1Bfc1N5c1hHNkx2ZjlBVWlyTUxsM185TjRTdC1tQkY3bjBnMWsiLCJraWQiOiIyVXVnNnoyR292UldoYlBhVnVsbVN1dC1MRFNHMVdDVWFyS2NFQTMyWkh3IiwiYWxnIjoiRVMyNTYiLCJ1c2UiOiJzaWcifSwicHJldmlvdXMiOm51bGx9",
+      "signatures": [
+        {
+          "protected": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjJVdWc2ejJHb3ZSV2hiUGFWdWxtU3V0LUxEU0cxV0NVYXJLY0VBMzJaSHciLCJ0eXAiOiJvZGluLWVwb2NoK2p3cyJ9",
+          "signature": "A9iY9aeD6H949RJPR7NB9vMnf42cWQrManm_Jvr2tG20x6tAzhH1GEJmxytL7DoRqvq8BS6EbNVO5iuQPSe9fQ"
+        }
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "name": "cluster: good",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: layers with a condition",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_02.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a-ci",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hLWNpCnZlcnNpb246IDIK",
+              "when": "{}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: a group twice in the credential",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_a",
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: no document",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_03.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": ""
+        }
+      ]
+    },
+    {
+      "name": "cluster: a person without groups",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_04.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: expired",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798745600,
+          "refusal": "policy_expired"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a document changed",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":42,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_stale"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a new epoch",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":2,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_stale"
+        }
+      ]
+    },
+    {
+      "name": "cluster: no record",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "cluster: another person",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_b",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "signed_wrong_person"
+        }
+      ]
+    },
+    {
+      "name": "cluster: for nobody",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_05.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "signed_wrong_person"
+        }
+      ]
+    },
+    {
+      "name": "cluster: another kind",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_06.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "signed_wrong_name"
+        }
+      ]
+    },
+    {
+      "name": "cluster: the person left a group",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_stale"
+        }
+      ]
+    },
+    {
+      "name": "cluster: the person joined a group",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_a",
+            "grp_b",
+            "grp_c"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_stale"
+        }
+      ]
+    },
+    {
+      "name": "cluster: the person left every group",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_stale"
+        }
+      ]
+    },
+    {
+      "name": "cluster: bytes changed",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_07.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        }
+      ]
+    },
+    {
+      "name": "device: bytes changed",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_08.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_09.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: digest changed",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_10.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        }
+      ]
+    },
+    {
+      "name": "device: digest changed",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_11.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_12.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: digest in uppercase",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_13.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        }
+      ]
+    },
+    {
+      "name": "device: digest in uppercase",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_14.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_15.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: digest missing",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_16.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        }
+      ]
+    },
+    {
+      "name": "device: digest missing",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_17.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_18.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_wrong_digest"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: bytes that are no policy",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_19.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_unreadable"
+        }
+      ]
+    },
+    {
+      "name": "cluster: id of the place",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [
+            {
+              "id": "acme",
+              "sha384": "8acb528b156b50e4178de8fc5b95258d45608c8b6573d1d207540dd632edb1c75c14b6c487a516180787d1c4953d5073"
+            }
+          ],
+          "now": 1798486400,
+          "refusal": "policy_id_clash"
+        }
+      ]
+    },
+    {
+      "name": "cluster: id of the place on a group's layer",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [
+            {
+              "id": "team-a",
+              "sha384": "85ba1bc061b2d49871c87b6c4e3c2374a2652dd72873a52b5fed11720c89fa7557d733f47f11a8c78cdb09c76fc1d845"
+            }
+          ],
+          "now": 1798486400,
+          "refusal": "policy_id_clash"
+        }
+      ]
+    },
+    {
+      "name": "cluster: id of the place on a layer with a condition",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_20.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [
+            {
+              "id": "acme-ci",
+              "sha384": "830b044270e6b36df7b7f4f49a571d8b844f88fa5b968c0b689f75dcb9df21115e2cee40e15007e66c58140014c290bb"
+            }
+          ],
+          "now": 1798486400,
+          "refusal": "policy_id_clash"
+        }
+      ]
+    },
+    {
+      "name": "cluster: the document of the place itself",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [
+            {
+              "id": "acme",
+              "sha384": "e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0"
+            }
+          ],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cluster: id of the place only in the bytes",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_21.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [
+            {
+              "id": "cluster",
+              "sha384": "a9fe4ade03f40eb0dda18226c1a3c64a1ef3526f0503fc700414db7576555d7458524da5a99d7dabfb640214ff469a2d"
+            }
+          ],
+          "now": 1798486400,
+          "refusal": "policy_layer_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "cluster: version other than in the bytes",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_22.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "device: id of the system file",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_23.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_24.json",
+          "person": "usr_a",
+          "own": [
+            {
+              "id": "acme",
+              "sha384": "8acb528b156b50e4178de8fc5b95258d45608c8b6573d1d207540dd632edb1c75c14b6c487a516180787d1c4953d5073"
+            }
+          ],
+          "now": 1798486400,
+          "refusal": "policy_id_clash"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [
+            {
+              "id": "acme",
+              "sha384": "8acb528b156b50e4178de8fc5b95258d45608c8b6573d1d207540dd632edb1c75c14b6c487a516180787d1c4953d5073"
+            }
+          ],
+          "now": 1798486400,
+          "refusal": "policy_id_clash"
+        }
+      ]
+    },
+    {
+      "name": "cluster: no object",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_25.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: no groups",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_26.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: groups null",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_27.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: groups not sorted",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_28.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a group twice",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_29.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a group without an id",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_30.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a group with the name of the installation",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_31.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: no layers",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_32.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: layers null",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_33.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: no merged",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_34.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: layer null",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_35.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a source of another product",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_36.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a layer of a group that is not named",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_37.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: layers not in order",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_38.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: two bases",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_39.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a condition without a base",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_40.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a condition of a group without a base",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_41.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a condition of a group with the version of the installation",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_42.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a condition with another version",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_43.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a condition that is null",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_44.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a condition that is a list",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_45.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: an id twice",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_46.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: a layer without an id",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_47.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: version 0",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_48.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: version beyond exact numbers",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_49.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "cluster: no bytes",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_50.json",
+          "person": "usr_a",
+          "record": "{\"v\":1,\"epoch\":1,\"seq\":41,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "groups": [
+            "grp_b",
+            "grp_a"
+          ],
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        }
+      ]
+    },
+    {
+      "name": "device: another form",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_51.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_52.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: nothing held",
+      "place": "device",
+      "steps": [
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "signed_nothing_held"
+        }
+      ]
+    },
+    {
+      "name": "device: a newer version",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_53.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA4CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA4CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: the installation's layer is gone",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_54.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_missing"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: every layer is gone",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_55.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_missing"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: the installation's layer is older",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_56.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_older"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: a group's layer is gone",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_57.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_missing"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: a group's layer is older",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_58.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_older"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: the person left the group",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_59.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            }
+          ]
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: a layer with a condition is gone in a newer version",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_60.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a-ci",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hLWNpCnZlcnNpb246IDIK",
+              "when": "{}"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_61.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA4CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA4Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 3,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDMK"
+            }
+          ]
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA4CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA4Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 3,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDMK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: the base is gone and its condition stays",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_62.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a-ci",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hLWNpCnZlcnNpb246IDIK",
+              "when": "{}"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_63.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_malformed"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a-ci",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hLWNpCnZlcnNpb246IDIK",
+              "when": "{}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: the base is gone with its conditions",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_64.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a-ci",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hLWNpCnZlcnNpb246IDIK",
+              "when": "{}"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_65.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "policy_layer_missing"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{ \"all\": [ {\"fact\": \"repo.label\", \"has\": \"\\u0070ci\"} ],  \"n\": 1.0 }"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a-ci",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hLWNpCnZlcnNpb246IDIK",
+              "when": "{}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: an answer from before",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_66.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA4CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "signed_older_seq"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 8,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA4CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "device: expired",
+      "place": "device",
+      "steps": [
+        {
+          "do": "open",
+          "file": "answer_01.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1798486400,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ]
+        },
+        {
+          "do": "open",
+          "file": "answer_67.json",
+          "person": "usr_a",
+          "own": [],
+          "now": 1800992000,
+          "refusal": "policy_expired"
+        },
+        {
+          "do": "held",
+          "person": "usr_a",
+          "own": [],
+          "now": 1800992000,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:grp_a",
+              "id": "team-a",
+              "version": 2,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogdGVhbS1hCnZlcnNpb246IDIK"
+            }
+          ],
+          "expired_since": 1798659241
+        }
+      ]
+    },
+    {
+      "name": "record: no document",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":null}",
+          "own": [],
+          "now": 0,
+          "refusal": ""
+        }
+      ]
+    },
+    {
+      "name": "record: a base",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":7,\"sha384\":\"e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K\"}]}}",
+          "own": [],
+          "now": 0,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "record: a base and two conditions",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":7,\"sha384\":\"e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K\"},{\"id\":\"acme-ci\",\"version\":7,\"sha384\":\"86ad332f8a91d57a9b18ca87b1117fdb513d24080544c13b504d233bc048890e9ef7b8157903213be9f5f2fdfd7752e4\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==\",\"when\":{\"a\":1}},{\"id\":\"acme-night\",\"version\":7,\"sha384\":\"e11e805010a43bfb541650ac52396313f047534caf5017b546a24a27155f49c53f5cbfd0af589fce230f58b4c2198364\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==\",\"when\":{\"b\":2}}]}}",
+          "own": [],
+          "now": 0,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{\"a\":1}"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{\"b\":2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "record: absent",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: null",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "null",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: cut off",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: without the member installation",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\"}",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: the member in other letters",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"Installation\":null}",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: the member twice",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":7,\"sha384\":\"e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K\"}]},\"installation\":null}",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: without layers",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{}}",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: layers empty",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[]}}",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: installation false",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":false}",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: a condition without a base",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":0,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme-ci\",\"version\":7,\"sha384\":\"86ad332f8a91d57a9b18ca87b1117fdb513d24080544c13b504d233bc048890e9ef7b8157903213be9f5f2fdfd7752e4\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==\",\"when\":{\"a\":1}}]}}",
+          "own": [],
+          "now": 0,
+          "refusal": "signed_head_missing"
+        }
+      ]
+    },
+    {
+      "name": "record: digest wrong",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":7,\"sha384\":\"e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K\"},{\"id\":\"acme-ci\",\"version\":7,\"sha384\":\"d752c2c51fba0e29aa190570a9d4253e44077a058d3297fa3a5630d5bd012622f97c28acaed313b5c83bb990caa7da85\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==\",\"when\":{\"a\":1}},{\"id\":\"acme-night\",\"version\":7,\"sha384\":\"e11e805010a43bfb541650ac52396313f047534caf5017b546a24a27155f49c53f5cbfd0af589fce230f58b4c2198364\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==\",\"when\":{\"b\":2}}]}}",
+          "own": [],
+          "now": 0,
+          "refusal": "policy_wrong_digest"
+        }
+      ]
+    },
+    {
+      "name": "record: id of the place",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":7,\"sha384\":\"e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K\"},{\"id\":\"acme-ci\",\"version\":7,\"sha384\":\"86ad332f8a91d57a9b18ca87b1117fdb513d24080544c13b504d233bc048890e9ef7b8157903213be9f5f2fdfd7752e4\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==\",\"when\":{\"a\":1}},{\"id\":\"acme-night\",\"version\":7,\"sha384\":\"e11e805010a43bfb541650ac52396313f047534caf5017b546a24a27155f49c53f5cbfd0af589fce230f58b4c2198364\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==\",\"when\":{\"b\":2}}]}}",
+          "own": [
+            {
+              "id": "acme",
+              "sha384": "8acb528b156b50e4178de8fc5b95258d45608c8b6573d1d207540dd632edb1c75c14b6c487a516180787d1c4953d5073"
+            }
+          ],
+          "now": 0,
+          "refusal": "policy_id_clash"
+        }
+      ]
+    },
+    {
+      "name": "record: id of the place on a condition",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":7,\"sha384\":\"e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K\"},{\"id\":\"acme-ci\",\"version\":7,\"sha384\":\"86ad332f8a91d57a9b18ca87b1117fdb513d24080544c13b504d233bc048890e9ef7b8157903213be9f5f2fdfd7752e4\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==\",\"when\":{\"a\":1}},{\"id\":\"acme-night\",\"version\":7,\"sha384\":\"e11e805010a43bfb541650ac52396313f047534caf5017b546a24a27155f49c53f5cbfd0af589fce230f58b4c2198364\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==\",\"when\":{\"b\":2}}]}}",
+          "own": [
+            {
+              "id": "acme-night",
+              "sha384": "23fcc3c7c040f01b29266ab4ab74a3f05819462f33b5b698da22ef8fa1f0b5a4e28aa1ce26a8a24188165dfee95c3f9a"
+            }
+          ],
+          "now": 0,
+          "refusal": "policy_id_clash"
+        }
+      ]
+    },
+    {
+      "name": "record: id of the place only in the bytes",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":999,\"sha384\":\"ae12b29e85efd0400f84d20ea73664e4efdbeef22894823b5bf3ed061263deed2aebfac1beb527a180846f60efe5c211\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogY2x1c3Rlcgp2ZXJzaW9uOiA5OTkK\"}]}}",
+          "own": [
+            {
+              "id": "cluster",
+              "sha384": "a9fe4ade03f40eb0dda18226c1a3c64a1ef3526f0503fc700414db7576555d7458524da5a99d7dabfb640214ff469a2d"
+            }
+          ],
+          "now": 0,
+          "refusal": "policy_layer_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "record: the document of the place itself",
+      "place": "cluster",
+      "steps": [
+        {
+          "do": "record",
+          "record": "{\"v\":1,\"epoch\":4,\"seq\":9,\"kid\":\"2Uug6z2GovRWhbPaVulmSut-LDSG1WCUarKcEA32ZHw\",\"installation\":{\"layers\":[{\"id\":\"acme\",\"version\":7,\"sha384\":\"e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K\"},{\"id\":\"acme-ci\",\"version\":7,\"sha384\":\"86ad332f8a91d57a9b18ca87b1117fdb513d24080544c13b504d233bc048890e9ef7b8157903213be9f5f2fdfd7752e4\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==\",\"when\":{\"a\":1}},{\"id\":\"acme-night\",\"version\":7,\"sha384\":\"e11e805010a43bfb541650ac52396313f047534caf5017b546a24a27155f49c53f5cbfd0af589fce230f58b4c2198364\",\"bytes\":\"c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==\",\"when\":{\"b\":2}}]}}",
+          "own": [
+            {
+              "id": "acme",
+              "sha384": "e07b3707823f6dc2f4850f47bf8477c9f17b7980ce2db92e0f1b5c10396a01d57be3bdb3cd000d604c48e6eadd62bdb0"
+            }
+          ],
+          "now": 0,
+          "refusal": "",
+          "layers": [
+            {
+              "source": "forseti:installation",
+              "id": "acme",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZQp2ZXJzaW9uOiA3CmZvcmNlOiB7cnVuOiB7cHJvZmlsZTogc3RyaWN0fX0K"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-ci",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1jaQp2ZXJzaW9uOiA3Cg==",
+              "when": "{\"a\":1}"
+            },
+            {
+              "source": "forseti:installation",
+              "id": "acme-night",
+              "version": 7,
+              "bytes": "c2NoZW1hOiAxCmtpbmQ6IFBvbGljeQppZDogYWNtZS1uaWdodAp2ZXJzaW9uOiA3Cg==",
+              "when": "{\"b\":2}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -550,6 +550,8 @@ func TestSettings_ALimitedKeyHasAValueInsideTheLimit(t *testing.T) {
 			"mcp.servers.caf\u00e9.way", `"copy"`},
 		{"a name in decomposed letters", "allow: {'mcp.servers.*.way': ['off'], \"mcp.servers.caf\u00e9.way\": ['off', copy]}\n", "{}", "{mcp: {servers: {\"cafe\u0301\": {way: copy}}}}", policy.Cluster, true, "",
 			"mcp.servers.cafe\u0301.way", `"copy"`},
+		{"a name in decomposed letters that must have a value", "allow: {\"agents.caf\u00e9.enabled\": [false]}\n", "{}", "{agents: {\"cafe\u0301\": {enabled: false}}}", policy.Cluster, true, "",
+			"agents.cafe\u0301.enabled", "false"},
 		{"a list that nothing limits when it is not written", "allow: {run.agent.mcp.allow: {names: [docs]}}\n", "{}", "{}", policy.Cluster, true, "run.agent.mcp.allow", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

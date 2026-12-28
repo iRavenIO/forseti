@@ -107,7 +107,7 @@ paths:
   /forseti/.well-known/jwks.json:
     get:
       summary: The public keys that are in use, as a JWK set (no credential).
-      description: "`policy_not_ready` (503) until this service has made the first key. It does not mean that there is no policy."
+      description: "`policy_not_ready` (503) until this service has made the first key. A copy that was started again answers so too until it has opened the keeper, although there is a key. It does not mean that there is no policy."
       security: []
       responses:
         "200":
@@ -124,7 +124,7 @@ paths:
   /forseti/.well-known/epochs:
     get:
       summary: Every statement about a signing key, in order (no credential).
-      description: "`policy_not_ready` (503) until this service has made the first key. It does not mean that there is no policy."
+      description: "`policy_not_ready` (503) until this service has made the first key. A copy that was started again answers so too until it has opened the keeper, although there is a key. It does not mean that there is no policy."
       security: []
       responses:
         "200":

@@ -44,7 +44,7 @@ Only `effective` can open the signing key, `odin-forseti-signing` in the key ser
 | `GET /forseti/.well-known/jwks.json` | The public keys that are in use, as a JWK set |
 | `GET /forseti/.well-known/epochs` | Every statement about a signing key, in order |
 
-Before the first start of `effective` there is no key and no published record. Both routes then answer `503 policy_not_ready`. That means "not ready yet", never "no policy".
+Until `effective` has made the first key there is no key and no published record. Both routes then answer `503 policy_not_ready`. That means "not ready yet", never "no policy".
 
 Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1) and `ODIN_LOG_LEVEL=debug`.
 
@@ -84,7 +84,7 @@ A layer can have a condition. Such a layer is a block: it takes part only when i
 - Two texts that differ only in the case of letters are unknown to each other. The parts of a repository's address have one form, which the comment of `FromGateway` names. A part in any other form is unknown, and a condition that has one is an error.
 - When a set names two values that have no order, a run may end with either.
 
-`Settings` of the package [`envelope/fold`](envelope/fold) merges the layers, folds them with the settings of a run, and checks the result. A merged answer in which a limited key has no value, or one outside a limit, is refused with `policy_conflict`. This package also needs `go/policy` of [`aviary`](https://github.com/iRavenIO/aviary). [`envelope/testdata/when/cases.json`](envelope/testdata/when/cases.json) has conditions and facts with the answer to each.
+`Settings` of the package [`envelope/fold`](envelope/fold) merges the layers, folds them with the settings of a run, and checks the result. A merged answer in which a limited key has no value, or one outside a limit, is refused with `policy_conflict`. So a place first writes its own built-in values, the machine size and the minutes for example, into the level `default`. This package also needs `go/policy` of [`aviary`](https://github.com/iRavenIO/aviary). [`envelope/testdata/when/cases.json`](envelope/testdata/when/cases.json) has conditions and facts with the answer to each.
 
 ## Test
 

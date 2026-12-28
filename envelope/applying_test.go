@@ -130,14 +130,17 @@ func whenCases() []whenCase {
 
 	// What the place does not know, or may not say.
 	labels := one("repo.labels", `"has":"test"`)
-	for name, f := range map[string][]fact{
-		"another type":        {{Source: "forge", Name: "repo.labels", Value: "production"}},
-		"another source":      {{Source: "gateway", Name: "repo.labels", Value: []any{"x"}}},
-		"a source of its own": {{Source: "run", Name: "repo.labels", Value: []any{"x"}}},
-		"no source":           {{Name: "repo.labels", Value: []any{"x"}}},
-		"two answers":         {{Source: "forge", Name: "repo.labels", Value: []any{"x"}}, {Source: "forge", Name: "repo.labels", Value: []any{"y"}}},
+	for _, c := range []struct {
+		name  string
+		facts []fact
+	}{
+		{"another type", []fact{{Source: "forge", Name: "repo.labels", Value: "production"}}},
+		{"another source", []fact{{Source: "gateway", Name: "repo.labels", Value: []any{"x"}}}},
+		{"a source of its own", []fact{{Source: "run", Name: "repo.labels", Value: []any{"x"}}}},
+		{"no source", []fact{{Name: "repo.labels", Value: []any{"x"}}}},
+		{"two answers", []fact{{Source: "forge", Name: "repo.labels", Value: []any{"x"}}, {Source: "forge", Name: "repo.labels", Value: []any{"y"}}}},
 	} {
-		add("a fact of "+name, labels, "unknown", with(f...), open("repo.labels"))
+		add("a fact of "+c.name, labels, "unknown", with(c.facts...), open("repo.labels"))
 	}
 	add("an empty text", one("repo.owner", `"is":"other"`), "unknown", with(fact{Source: "gateway", Name: "repo.owner", Value: ""}), open("repo.owner"))
 	add("a repository without labels", labels, "false", with(fact{Source: "forge", Name: "repo.labels", Value: []any{}}))
@@ -167,7 +170,7 @@ func whenCases() []whenCase {
 		{"repo.name", "web.git"}, {"repo.name", "web.GIT"}, {"repo.name", "web/"}, {"repo.name", "web?x"}, {"repo.name", "web\x00"}, {"repo.name", ".."},
 		{"repo.host", "git\u3002example.com"}, {"repo.host", "git.example.com\u3002"}, {"repo.host", "\uff47it.example.com"}, {"repo.host", ".git.example.com"},
 		{"repo.host", "git..example.com"}, {"repo.host", "git.example.com\x00"}, {"repo.host", "git.example.com\v"}, {"repo.host", "git.example.com\u00a0"},
-		{"repo.host", "b\u00fccher.example"}, {"repo.host", "127.1"}, {"repo.host", "2130706433"}, {"repo.host", "0x7f000001"}, {"repo.host", "127.0.0.0x1"},
+		{"repo.host", "b\u00fccher.example"}, {"repo.host", "127.1"}, {"repo.host", "2130706433"}, {"repo.host", "0x7f000001"}, {"repo.host", "127.0.0.0x1"}, {"repo.host", "127.0.0.0X1"},
 		{"repo.host", "127.0.0.01"}, {"repo.host", "::ffff:127.0.0.1"}, {"repo.host", "0:0:0:0:0:0:0:1"}, {"repo.host", "[::1]"}, {"repo.host", "fe80::1%en0"},
 	} {
 		add(fmt.Sprintf("another form of a remote: %+q", c.value), one(c.fact, `"is":"other"`), "unknown", with(fact{Source: "gateway", Name: c.fact, Value: c.value}), open(c.fact))
@@ -182,7 +185,8 @@ func whenCases() []whenCase {
 	add("another owner in a group", one("repo.owner", `"is":"acme/web"`), "false", with(fact{Source: "gateway", Name: "repo.owner", Value: "acme/app"}))
 
 	// The zone.
-	for name, now := range map[string]string{"January": "2027-01-04T07:30:00Z", "July": "2027-07-05T06:30:00Z"} {
+	for _, c := range [][2]string{{"January", "2027-01-04T07:30:00Z"}, {"July", "2027-07-05T06:30:00Z"}} {
+		name, now := c[0], c[1]
 		berlin := `{"zone":"Europe/Berlin","all":[{"fact":"time.minute","%s":[%s]}]}`
 		clock := with(fact{Source: "clock", Now: now})
 		add("half past eight in Berlin in "+name, fmt.Sprintf(berlin, "between", "480,1080"), "true", clock)

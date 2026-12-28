@@ -19,12 +19,15 @@ import (
 
 	root "github.com/iRavenIO/forseti"
 	"github.com/iRavenIO/forseti/internal/documents"
+	"github.com/iRavenIO/forseti/internal/effective"
 	"github.com/iRavenIO/forseti/internal/groups"
+	"github.com/iRavenIO/forseti/internal/head"
 	"github.com/iRavenIO/forseti/internal/store"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
 	"github.com/iRavenIO/odin/pkg/credential"
+	"github.com/iRavenIO/odin/pkg/errs"
 	"github.com/iRavenIO/odin/pkg/httpx"
 	"github.com/iRavenIO/odin/pkg/ids"
 	"github.com/iRavenIO/odin/pkg/install"
@@ -35,6 +38,7 @@ import (
 	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/sealer"
 	"github.com/iRavenIO/odin/pkg/settings"
+	"github.com/iRavenIO/odin/pkg/signed/keeper"
 	"github.com/iRavenIO/odin/pkg/version"
 )
 
@@ -44,7 +48,7 @@ const (
 	Migrate = "migrate"
 
 	keeping   = "documents"
-	effective = "effective"
+	answering = "effective"
 
 	checkEvery = 5 * time.Second
 	drainFor   = 5 * time.Second
@@ -52,7 +56,7 @@ const (
 )
 
 // Services are the run modes of the program.
-var Services = []string{keeping, effective}
+var Services = []string{keeping, answering}
 
 // ErrRefused says that the installed release does not let this one start.
 var ErrRefused = errors.New("the installed release refuses this one")
@@ -130,6 +134,9 @@ type program struct {
 	install  *install.Reader
 	files    fs.FS
 	settings *settings.Set
+	keys     effective.Keys
+	// headsOpen says that the heads were written, and the signing key made, since this copy started.
+	headsOpen, headsFailed bool
 }
 
 // open makes the connections. The caller closes the program also when open fails.
@@ -210,7 +217,34 @@ func (p *program) tablesReady(ctx context.Context) bool {
 func (p *program) ready(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, checkEvery)
 	defer cancel()
-	return p.settings.Ready() && p.tablesReady(ctx) && p.cache.Ping(ctx) == nil && p.queue.Ping(ctx) == nil
+	return p.settings.Ready() && p.tablesReady(ctx) && p.cache.Ping(ctx) == nil && p.queue.Ping(ctx) == nil && p.openHeads(ctx)
+}
+
+// openHeads opens the keeper once, and tries again at the next call when it fails. The tables must be there. Only
+// answering gets a way to the signing key.
+func (p *program) openHeads(ctx context.Context) bool {
+	if p.headsOpen {
+		return true
+	}
+	base := head.Config(p.db, p.cache)
+	var err error
+	if p.service == answering {
+		err = p.keys.Open(ctx, base, p.sealer, p.baseURL, p.tenant)
+	} else {
+		_, err = keeper.OpenReader(ctx, base)
+	}
+	if err != nil && !p.headsFailed {
+		why := logx.Word("store")
+		switch {
+		case errs.Is(err, "key_service_unavailable"):
+			why = "key_service"
+		case errors.Is(err, sealer.ErrRefused):
+			why = "refused"
+		}
+		logx.Event(ctx, "heads.not_opened", logx.ErrorKind(why))
+	}
+	p.headsOpen, p.headsFailed = err == nil, err != nil
+	return p.headsOpen
 }
 
 // router registers the routes of the service.
@@ -229,6 +263,9 @@ func (p *program) router() *authz.Router {
 			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
 		}
 		service.Routes(rt)
+	}
+	if p.service == answering {
+		p.keys.Routes(rt)
 	}
 	return rt
 }

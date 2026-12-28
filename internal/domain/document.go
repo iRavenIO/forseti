@@ -11,8 +11,12 @@ func init() {
 	errs.Register("id_taken", 409, "Another scope has a document with this id.")
 	errs.Register("version_not_higher", 409, "The version in the document must be above every version before it.")
 	errs.Register("version_required", 428, "The header If-Match must name the version that was read, or If-None-Match must be * for the first save.")
+	errs.Register("policy_not_ready", 503, "Forseti is not ready yet. This does not mean that there is no policy.")
 	errs.Register("document_too_large", 413, "The document is larger than the installation allows.")
 }
+
+// Run is the kind of the policies for the work of agents.
+const Run = "run"
 
 // Installation is the scope of the document that holds for everybody. Every other scope is the id of a group.
 const Installation = "installation"

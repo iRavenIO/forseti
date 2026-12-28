@@ -25,3 +25,11 @@ func TestReadBoot(t *testing.T) {
 	_, err = readBoot(get)
 	require.ErrorContains(t, err, "ODIN_TENANT_ID")
 }
+
+func TestOpenHeads_AFailureIsNotReadyAndIsTriedAgain(t *testing.T) {
+	for _, service := range Services {
+		p := &program{service: service}
+		require.False(t, p.openHeads(t.Context()))
+		require.False(t, p.openHeads(t.Context()))
+	}
+}

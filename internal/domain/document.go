@@ -60,4 +60,6 @@ type Layer struct {
 	Scope, ID, SHA384 string
 	Version           int64
 	Bytes, When       []byte
+	// Gone says that the group of the scope was removed. The document still holds for whoever is in the group.
+	Gone bool
 }

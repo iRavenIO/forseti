@@ -200,6 +200,13 @@ func TestConflict_AcceptedIsRaisedOnceAndClearedWhenItEnds(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, a.keeping.pass(t.Context()))
 	require.Equal(t, []string{cleared}, alertsOf(t, told, alerts.Conflict))
+	// Whoever is in the removed group still has both documents, and raises nothing.
+	_, token = a.person(t, red, blue) // the first token has expired
+	a.refused(t, a.call(t, "GET", theAnswer, token, ""), 409, "policy_conflict")
+	a.now.Add(2 * time.Minute)
+	require.NoError(t, a.keeping.pass(t.Context()))
+	require.Empty(t, alertsOf(t, told, alerts.Conflict))
+	require.Empty(t, a.read(t, "SELECT key FROM forseti_alert"))
 }
 
 // Three limits that agree in pairs and not together are found by the person in all three groups only. No pass can say that
@@ -335,6 +342,58 @@ func TestChangedByKey_TheServiceListens(t *testing.T) {
 	// It ends in order, so that the message is not left for the program of the next test.
 	require.NoError(t, a.running.cmd.Process.Signal(syscall.SIGTERM))
 	_ = a.running.cmd.Wait()
+}
+
+// The clear of a message that is over is told before the raise of a later one.
+func TestChangedByKey_AClearThatWaitsIsNotForgotten(t *testing.T) {
+	a := serveAnswers(t)
+	store := a.keeping.store()
+	require.NoError(t, store.NoteEvent(t.Context(), alerts.ChangedByKey, "evt_1", "{}", 10))
+	require.NoError(t, store.EndEvents(t.Context(), alerts.ChangedByKey, 10))
+	require.NoError(t, store.NoteEvent(t.Context(), alerts.ChangedByKey, "evt_2", "{}", 30))
+	require.NoError(t, store.EndEvents(t.Context(), alerts.ChangedByKey, 20))
+	require.Equal(t, []string{"evt_1 clear", "evt_2 raise"}, a.read(t, "SELECT about || ' ' || step FROM forseti_alert ORDER BY about"))
+}
+
+// After a restore the table says about the alerts what was true at the time of the backup.
+func TestAlerts_AfterARestore(t *testing.T) {
+	a := serveAnswers(t)
+	red, blue := ids.New("grp"), ids.New("grp")
+	a.groups(t, red, blue)
+	told := a.follow(t)
+	first := []string{"If-None-Match", "*"}
+	restore := func(request string) {
+		t.Helper()
+		for _, q := range a.keeping.store().Restored(request, 0, 0, a.now.Now().UnixMilli()) {
+			_, err := a.db.Exec(t.Context(), q)
+			require.NoError(t, err)
+		}
+	}
+	pass := func() {
+		t.Helper()
+		for range 2 {
+			a.now.Add(2 * time.Minute)
+			require.NoError(t, a.keeping.pass(t.Context()))
+		}
+	}
+	// Both were raised after the backup, so that no row tells of them.
+	restore("one")
+	pass()
+	require.Equal(t, []string{cleared}, alertsOf(t, told, alerts.Conflict))
+	a.now.Add(24 * time.Hour)
+	pass()
+	require.Equal(t, []string{cleared}, alertsOf(t, told, alerts.ChangedByKey))
+	require.Empty(t, a.read(t, "SELECT key FROM forseti_alert"))
+
+	a.admin = a.issuer.Token(t, map[string]any{"role": "admin"}) // the first token has expired
+	// The row says that the conflict was told. Nobody knows whether it was cleared since, so it is told again.
+	a.save(t, placeOfGroup(blue), named("blue", "1", "allow: { run.vm.cpus: { max: 2 } }\n"), first...)
+	a.save(t, placeOfGroup(red)+"?accept=conflicts", named("red", "1", "force: { run: { vm: { cpus: 4 } } }\n"), first...)
+	pass()
+	require.Equal(t, []string{raised}, alertsOf(t, told, alerts.Conflict))
+	restore("two")
+	pass()
+	require.Equal(t, []string{raised}, alertsOf(t, told, alerts.Conflict))
 }
 
 func TestAlerts_WhatTheQueueDidNotTakeIsToldByAnotherCopy(t *testing.T) {

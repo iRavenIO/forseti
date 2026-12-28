@@ -178,6 +178,8 @@ What to do:
 3. When a service still answers `policy_behind` after this, or the alert stays longer than two minutes, a copy remembers a higher epoch. Send the call again with a new `Idempotency-Key` and a higher `epoch_above`.
 4. Save the lost documents again. Until then the state of the backup holds.
 
+The act also puts two alerts right, because the backup says about them what was true before. `forseti.policy.conflict` is cleared, and raised again when documents still conflict. `forseti.groups.changed_by_key` ends a day after the act at the latest, unless a key changes groups again.
+
 From then on every document needs a version above `versions_above`, also a new one and one that the restored database does not know. So a version that a device may have seen never comes back with other content. With `versions_above` 0 only the versions that the restored database still knows are safe from that.
 
 Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1) and `ODIN_LOG_LEVEL=debug`.

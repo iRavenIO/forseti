@@ -342,7 +342,7 @@ const tries = 5
 // checked against the live documents, and is stored only if they are still the same.
 func (s *Service) save(ctx context.Context, v domain.Version, from int64, accept bool, bump rq.Stmt) (domain.Version, error) {
 	for range tries {
-		all, parsed, state, err := s.live(ctx, v.Kind)
+		all, parsed, state, err := s.live(ctx, v.Kind, v.Scope)
 		if err != nil {
 			return v, err
 		}

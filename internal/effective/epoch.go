@@ -32,7 +32,7 @@ const (
 
 // Restores is what the act needs of the store.
 type Restores interface {
-	Restored(request string, versionsAbove, epochAbove int64) []rq.Stmt
+	Restored(request string, versionsAbove, epochAbove, at int64) []rq.Stmt
 	AskedFor(ctx context.Context, request string, versionsAbove, epochAbove int64) (bool, error)
 }
 
@@ -103,7 +103,7 @@ func (k *Keys) Begin(ctx context.Context, person, request string, a Act) (keeper
 	}
 	hook := keeper.NoHook()
 	if a.Reason == signed.Restored {
-		hook = keeper.WithHook(k.Store.Restored(request, a.VersionsAbove, a.EpochAbove)...)
+		hook = keeper.WithHook(k.Store.Restored(request, a.VersionsAbove, a.EpochAbove, k.Clock.Now().UnixMilli())...)
 	}
 	began, err := opened.Start(ctx, a.Reason, a.EpochAbove, person, request, hook)
 	if err != nil {

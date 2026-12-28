@@ -158,6 +158,22 @@ func TestSave_IsCheckedAgainWhenAnotherDocumentCameBetween(t *testing.T) {
 	code, err = save(false)
 	require.Empty(t, code, err)
 
+	// Nor does a document of a removed group, or the one that is replaced, that cannot be read any more.
+	o.others[0].Bytes = []byte("schema: 9")
+	code, err = save(false)
+	require.Empty(t, code, err)
+	old := versionOf(t, "grp_a", "red", 1, "")
+	old.Bytes = []byte("schema: 9")
+	v.Version, o.live = 2, &old
+	_, err = s.save(t.Context(), v, 1, false, rq.Stmt{})
+	require.ErrorContains(t, err, "documents_busy")
+	// Any other stops it, because nobody can say whether the two agree.
+	o.others[0].Gone = false
+	code, err = save(false)
+	require.Empty(t, code)
+	require.ErrorContains(t, err, "cannot be read")
+	o.others = nil
+
 	// A save that never finds the documents at rest ends.
 	o.between = func() { o.state++ }
 	code, _ = save(true)

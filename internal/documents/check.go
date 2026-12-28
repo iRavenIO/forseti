@@ -17,19 +17,23 @@ import (
 // mostConflicts is how many conflicts are told. One document can conflict on many keys with every group.
 const mostConflicts = 100
 
-// live reads all live documents of a kind, with a state of the documents that is not later than they are.
-func (s *Service) live(ctx context.Context, kind string) ([]domain.Version, []check.Document, int64, error) {
+// live reads all live documents of a kind, with a state of the documents that is not later than they are. The document of a
+// removed group is not parsed, nor the one of the scope that is about to be replaced, if one is named: a document that cannot
+// be read any more must not stand in the way of the save that replaces it.
+func (s *Service) live(ctx context.Context, kind, replaced string) ([]domain.Version, []check.Document, int64, error) {
 	all, state, err := s.Store.LiveBytes(ctx, kind)
 	if err != nil {
 		return nil, nil, 0, err
 	}
 	var out []check.Document
 	for _, v := range all {
-		p, err := s.parsed.Read(domain.Layer{Scope: v.Scope, ID: v.ID, SHA384: v.SHA384, Version: v.Version, Bytes: v.Bytes})
-		if err != nil {
-			return nil, nil, 0, err
+		d := check.Document{Scope: v.Scope, ID: v.ID, Version: v.Version, Gone: v.Gone}
+		if !v.Gone && v.Scope != replaced {
+			if d.Policy, err = s.parsed.Read(domain.Layer{Scope: v.Scope, ID: v.ID, SHA384: v.SHA384, Version: v.Version, Bytes: v.Bytes}); err != nil {
+				return nil, nil, 0, err
+			}
 		}
-		out = append(out, check.Document{Scope: v.Scope, Gone: v.Gone, Policy: p})
+		out = append(out, d)
 	}
 	return all, out, state, nil
 }
@@ -72,7 +76,7 @@ func (s *Service) checkOnly(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	_, all, _, err := s.live(r.Context(), kind)
+	_, all, _, err := s.live(r.Context(), kind, "")
 	if err != nil {
 		return err
 	}
@@ -92,7 +96,7 @@ func (s *Service) checkOnly(w http.ResponseWriter, r *http.Request) error {
 	}
 	if other, taken := check.SameID(scope, next, all); taken {
 		conflicts = append([]check.Conflict{{Key: "id", Reason: "another scope has a document with this id",
-			With: check.Other{Scope: other.Scope, ID: other.Policy.ID(), Version: other.Policy.Version()}}}, conflicts...)
+			With: check.Other{Scope: other.Scope, ID: other.ID, Version: other.Version}}}, conflicts...)
 	}
 	out.Conflicts, out.More = bounded(conflicts)
 	if out.Changes, err = check.Changes(now, next); err != nil {
@@ -180,7 +184,7 @@ func (s *Service) InConflict(ctx context.Context) (bool, int64, error) {
 	if s.pairs.known && s.pairs.of == nameOf(list) {
 		return s.pairs.conflict, state, nil
 	}
-	read, all, state, err := s.live(ctx, domain.Run)
+	read, all, state, err := s.live(ctx, domain.Run, "")
 	if err != nil {
 		return false, 0, err
 	}

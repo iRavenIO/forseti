@@ -40,6 +40,8 @@ func TestChanges_ByTheOrderOfTheKey(t *testing.T) {
 		{Allow, "run.vm.cpus", "allow: { run.vm.cpus: { max: 4 } }", "allow: { run.vm.cpus: { min: 2, max: 8 } }", Changed},
 		{Allow, "run.vm.cpus", "allow: { run.vm.cpus: [2, 4] }", "allow: { run.vm.cpus: { max: 8 } }", Looser},
 		{Allow, "run.network.mode", "allow: { run.network.mode: [allowlist] }", "allow: { run.network.mode: [open, allowlist] }", Looser},
+		// They allow the same, and another value stands in for a refused one.
+		{Allow, "run.vm.cpus", "allow: { run.vm.cpus: [2, 4] }", "allow: { run.vm.cpus: [4, 2] }", Changed},
 	} {
 		require.Equal(t, []Change{{one.key, one.part, one.want}}, changes(t, one.was, one.is), one.is)
 		back := map[string]string{Looser: Stricter, Stricter: Looser, Changed: Changed}[one.want]
@@ -113,12 +115,16 @@ func TestPartsOf_TheVectorsOfTheLibrary(t *testing.T) {
 func TestConflicts(t *testing.T) {
 	low, high := "allow: { run.vm.cpus: { max: 2 } }", "force: { run: { vm: { cpus: 4 } } }"
 	mine := document(t, "mine", "3", high)
+	of := func(scope string, p *policy.Policy) Document {
+		return Document{Scope: scope, ID: p.ID(), Version: p.Version(), Policy: p}
+	}
+	// A document that is gone need not be read.
 	live := []Document{
-		{Scope: "grp_b", Policy: document(t, "mine", "2", low)},
-		{Scope: "grp_c", Gone: true, Policy: document(t, "gone", "1", low)},
-		{Scope: "grp_d", Policy: document(t, "agrees", "1", "allow: { run.vm.cpus: { max: 8 } }")},
-		{Scope: "grp_a", Policy: document(t, "team-a", "7", low)},
-		{Scope: domain.Installation, Policy: document(t, "acme", "9", low)},
+		of("grp_b", document(t, "mine", "2", low)),
+		{Scope: "grp_c", ID: "gone", Version: 1, Gone: true},
+		of("grp_d", document(t, "agrees", "1", "allow: { run.vm.cpus: { max: 8 } }")),
+		of("grp_a", document(t, "team-a", "7", low)),
+		of(domain.Installation, document(t, "acme", "9", low)),
 	}
 	// Its own live version, a removed group and one that agrees are no conflict.
 	got, err := Conflicts("grp_b", mine, live)
@@ -134,14 +140,17 @@ func TestConflicts(t *testing.T) {
 	other, taken := SameID("grp_e", mine, live)
 	require.True(t, taken)
 	require.Equal(t, "grp_b", other.Scope)
+	other, taken = SameID("grp_e", document(t, "gone", "2", ""), live)
+	require.True(t, taken)
+	require.Equal(t, "grp_c", other.Scope)
 
 	for _, one := range []struct {
 		docs []Document
 		want bool
 	}{
 		{live, false},
-		{append(live, Document{Scope: "grp_e", Policy: document(t, "five", "1", high)}), true},
-		{append(live, Document{Scope: "grp_e", Gone: true, Policy: document(t, "five", "1", high)}), false},
+		{append(live, of("grp_e", document(t, "five", "1", high))), true},
+		{append(live, Document{Scope: "grp_e", ID: "five", Version: 1, Gone: true}), false},
 		{nil, false},
 	} {
 		is, err := AnyConflict(one.docs)

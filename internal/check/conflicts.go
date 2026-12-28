@@ -8,11 +8,13 @@ import (
 	"github.com/iRavenIO/forseti/internal/domain"
 )
 
-// Document is a live document that was read.
+// Document is a live document.
 type Document struct {
-	Scope string
+	Scope, ID string
+	Version   int64
 	// Gone says that the group of the scope was removed.
-	Gone   bool
+	Gone bool
+	// Policy is what was read of it. It may be nil for a document that is gone, and for the one of the scope that is checked.
 	Policy *policy.Policy
 }
 
@@ -36,7 +38,7 @@ func Conflicts(scope string, p *policy.Policy, live []Document) ([]Conflict, err
 	out := []Conflict{}
 	for _, d := range live {
 		// Two documents with one id are not merged. SameID finds them.
-		if d.Scope == scope || d.Gone || same(d.Policy.ID(), p.ID()) {
+		if d.Scope == scope || d.Gone || same(d.ID, p.ID()) {
 			continue
 		}
 		all, err := pair(scope, p, d)
@@ -64,7 +66,7 @@ func pair(scope string, p *policy.Policy, d Document) ([]Conflict, error) {
 	}
 	var out []Conflict
 	for _, c := range conflict.Conflicts {
-		out = append(out, Conflict{c.Path.String(), c.Reason, Other{d.Scope, d.Policy.ID(), d.Policy.Version()}})
+		out = append(out, Conflict{c.Path.String(), c.Reason, Other{d.Scope, d.ID, d.Version}})
 	}
 	return out, nil
 }
@@ -78,7 +80,7 @@ func source(scope string) string {
 // documents with one id are one document, so a person in both groups would get only one of them.
 func SameID(scope string, p *policy.Policy, live []Document) (Document, bool) {
 	for _, d := range live {
-		if d.Scope != scope && same(d.Policy.ID(), p.ID()) {
+		if d.Scope != scope && same(d.ID, p.ID()) {
 			return d, true
 		}
 	}

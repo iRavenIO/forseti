@@ -301,6 +301,9 @@ func TestEpoch_AfterARestoreNoVersionComesBack(t *testing.T) {
 	// The document that is still there.
 	details := a.refused(t, save(theDocument, text(40, ""), "If-Match", `"5"`), 409, "version_not_higher")
 	require.EqualValues(t, 40, details["highest"])
+	// A jump is counted from the floor.
+	details = a.refused(t, save(theDocument, text(1_000_041, ""), "If-Match", `"5"`), 409, "version_jump")
+	require.EqualValues(t, 40, details["highest"])
 	require.Equal(t, 200, save(theDocument, text(41, ""), "If-Match", `"5"`).status)
 	// The one that was lost with version 7, and one that never was.
 	for id, scope := range map[string]string{"red": lost, "blue": never} {

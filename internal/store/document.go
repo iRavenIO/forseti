@@ -97,6 +97,16 @@ func (s *Store) Highest(ctx context.Context, kind, scope string) (int64, error) 
 	return highest, err
 }
 
+// HighestBelow is what Highest was before the version was saved.
+func (s *Store) HighestBelow(ctx context.Context, kind, scope string, version int64) (int64, error) {
+	var highest int64
+	err := s.DB.QueryOne(ctx, rq.Weak, rq.Stmt{SQL: "SELECT COALESCE(MAX(n), 0) FROM (" +
+		"SELECT version AS n FROM forseti_version WHERE kind = ? AND scope = ? " +
+		"UNION ALL SELECT floor FROM forseti_document WHERE kind = ? AND scope = ? " +
+		"UNION ALL SELECT versions_above FROM forseti_restored) WHERE n < ?", Args: []any{kind, scope, kind, scope, version}}, &highest)
+	return highest, err
+}
+
 // Holder is the scope whose live document has this id, or empty.
 func (s *Store) Holder(ctx context.Context, kind, id string) (string, error) {
 	var scope string

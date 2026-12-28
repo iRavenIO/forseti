@@ -24,21 +24,21 @@ type Heads interface {
 }
 
 // keep saves a version, writes the record and tells of it.
-func (s *Service) keep(ctx context.Context, heads Heads, v domain.Version, from int64, accept bool) (domain.Version, error) {
+func (s *Service) keep(ctx context.Context, heads Heads, v domain.Version, from int64, accept []string) (domain.Version, error) {
 	bump, err := heads.Bump(v.Kind)
 	if err != nil {
 		return v, err
 	}
-	now, err := s.save(ctx, v, from, accept, bump)
+	now, used, err := s.save(ctx, v, from, accept, bump)
 	if err != nil {
 		return v, err
 	}
-	return now, s.publish(ctx, heads, now)
+	return now, s.publish(ctx, heads, now, used)
 }
 
 // publish writes the record of the kind, and then tells of the version. It is safe to repeat: a save that is sent again
 // makes good what failed here.
-func (s *Service) publish(ctx context.Context, heads Heads, v domain.Version) error {
+func (s *Service) publish(ctx context.Context, heads Heads, v domain.Version, used []string) error {
 	err := heads.WriteHead(ctx, v.Kind)
 	switch {
 	case errors.Is(err, keeper.ErrBehind):
@@ -48,6 +48,9 @@ func (s *Service) publish(ctx context.Context, heads Heads, v domain.Version) er
 	case err != nil:
 		return err
 	}
-	return s.Queue.Publish(ctx, Changed, queue.Actor{Kind: credential.User, ID: v.Actor}, map[string]any{"kind": v.Kind, "scope": v.Scope,
-		"id": v.ID, "version": v.Version, "sha384": v.SHA384, "by": v.Actor})
+	data := map[string]any{"kind": v.Kind, "scope": v.Scope, "id": v.ID, "version": v.Version, "sha384": v.SHA384, "by": v.Actor}
+	if len(used) != 0 {
+		data["accepted"] = used
+	}
+	return s.Queue.Publish(ctx, Changed, queue.Actor{Kind: credential.User, ID: v.Actor}, data)
 }

@@ -118,14 +118,30 @@ func bounded(all []check.Conflict) ([]check.Conflict, int) {
 	return out, 0
 }
 
-// acceptOf reads whether the writer takes a conflict between two groups.
-func acceptOf(r *http.Request) (bool, error) {
+// The words of the parameter accept. Each confirms its own refusal.
+const (
+	acceptConflicts = "conflicts"
+	acceptJump      = "version_jump"
+)
+
+// acceptOf reads what the writer confirms.
+func acceptOf(r *http.Request) ([]string, error) {
 	all, given := r.URL.Query()["accept"]
-	if given && strings.Join(all, ",") != "conflicts" {
-		return false, httpx.Invalid("accept")
+	if !given {
+		return nil, nil
 	}
-	return given, nil
+	words := strings.Split(strings.Join(all, ","), ",")
+	for _, w := range words {
+		if w != acceptConflicts && w != acceptJump {
+			return nil, httpx.Invalid("accept")
+		}
+	}
+	return words, nil
 }
+
+// farthest is how far above the highest version a new one may be without a confirmation. The version only rises and nothing
+// removes one, so a mistyped number would use up those below it for good.
+const farthest = 1_000_000
 
 // permitted refuses a document that cannot hold together with a live one. With accept it lets a conflict between two groups
 // pass, and tells that there is one.

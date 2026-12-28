@@ -10,6 +10,7 @@ func init() {
 	errs.Register("policy_invalid", 422, "The policy has a fault. Nothing was saved.")
 	errs.Register("id_taken", 409, "Another scope has a document with this id.")
 	errs.Register("version_not_higher", 409, "The version in the document must be above every version before it.")
+	errs.Register("version_jump", 409, "The version is far above every version before it. Those numbers can never be used again. Confirm it if it is meant.")
 	errs.Register("version_required", 428, "The header If-Match must name the version that was read, or If-None-Match must be * for the first save.")
 	errs.Register("policy_not_ready", 503, "Forseti is not ready yet. This does not mean that there is no policy.")
 	errs.Register("policy_behind", 503, "The database holds less than what was published. It came back from a backup, and an owner has to start a new epoch.")

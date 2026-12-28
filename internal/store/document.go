@@ -111,7 +111,8 @@ func (s *Store) MarkGone(ctx context.Context, group string) (bool, error) {
 
 const (
 	highestOf = "MAX(COALESCE((SELECT MAX(version) FROM forseti_version WHERE kind = ? AND scope = ?), 0), " +
-		"COALESCE((SELECT floor FROM forseti_document WHERE kind = ? AND scope = ?), 0))"
+		"COALESCE((SELECT floor FROM forseti_document WHERE kind = ? AND scope = ?), 0), " +
+		"COALESCE((SELECT MAX(versions_above) FROM forseti_restored), 0))"
 	liveOf = "COALESCE((SELECT live_version FROM forseti_document WHERE kind = ? AND scope = ?), 0)"
 )
 

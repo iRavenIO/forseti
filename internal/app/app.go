@@ -141,6 +141,7 @@ type program struct {
 	install  *install.Reader
 	files    fs.FS
 	settings *settings.Set
+	clock    clock.Clock
 	keys     effective.Keys
 	reader   atomic.Pointer[keeper.Reader]
 	behind   Standing
@@ -170,8 +171,14 @@ func (p *program) open() (err error) {
 	p.settings = root.Settings().OpenWith(p.sealer)
 	p.install = install.NewReader(p.cache, clock.System{})
 	p.files = root.Migrations
-	p.behind = Standing{Alerts: Alerts{Queue: p.queue}, Key: storeBehind}
+	p.connect()
 	return nil
+}
+
+// connect gives the parts of the program its stores.
+func (p *program) connect() {
+	p.behind = Standing{Alerts: Alerts{Queue: p.queue}, Key: storeBehind}
+	p.keys.Store, p.keys.Queue, p.keys.Clock = p.store(), p.queue, p.clock
 }
 
 func (p *program) close() {
@@ -190,7 +197,7 @@ func Run(ctx context.Context, command string) error {
 		return err
 	}
 	logx.Setup(os.Stdout, logx.Word(command), b.debug)
-	p := &program{boot: b, service: command}
+	p := &program{boot: b, service: command, clock: clock.System{}}
 	defer p.close()
 	if err := p.open(); err != nil {
 		return err
@@ -239,7 +246,9 @@ func (p *program) openHeads(ctx context.Context) bool {
 	base := head.Config(p.store(), p.cache, func(ctx context.Context, behind bool) { p.behind.Set(ctx, lowerState, behind) })
 	var err error
 	if p.service == answering {
-		err = p.keys.Open(ctx, base, p.sealer, p.baseURL, p.tenant)
+		if err = p.keys.Open(ctx, base, p.sealer, p.baseURL, p.tenant); err == nil {
+			p.reader.Store(p.keys.Reader())
+		}
 	} else {
 		var r *keeper.Reader
 		if r, err = keeper.OpenReader(ctx, base); err == nil {
@@ -304,13 +313,17 @@ func (p *program) heads() (documents.Heads, error) {
 }
 
 // pass writes the published records again, and tells of what the queue did not take. Before they are open there is nothing
-// to do: to open them writes them.
+// to do: to open them writes them. The service that signs also ends an old key.
 func (p *program) pass(ctx context.Context) error {
 	r := p.reader.Load()
 	if r == nil {
 		return nil
 	}
-	err := r.Pass(ctx)
+	again := r.Pass
+	if p.service == answering {
+		again = p.keys.Pass
+	}
+	err := again(ctx)
 	_, unknown := records{r, p}.Behind(ctx)
 	return errors.Join(err, unknown)
 }
@@ -341,7 +354,7 @@ func (p *program) router() *authz.Router {
 }
 
 func (p *program) store() *store.Store {
-	return &store.Store{DB: p.db, Tenant: p.tenant, Clock: clock.System{}}
+	return &store.Store{DB: p.db, Tenant: p.tenant, Clock: p.clock}
 }
 
 // followGroups marks the documents of removed groups until ctx ends.
@@ -396,9 +409,9 @@ func (p *program) serve(ctx context.Context) error {
 
 	if p.service == keeping {
 		p.followGroups(background, &work)
-		again := &documents.Pass{Write: p.pass, Clock: clock.System{}}
-		work.Go(func() { again.Run(background) })
 	}
+	again := &documents.Pass{Write: p.pass, Clock: p.clock}
+	work.Go(func() { again.Run(background) })
 
 	check := func() {
 		now := p.ready(ctx)

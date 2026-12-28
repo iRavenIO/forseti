@@ -115,29 +115,30 @@ const (
 	liveOf = "COALESCE((SELECT live_version FROM forseti_document WHERE kind = ? AND scope = ?), 0)"
 )
 
-// Save keeps a version and makes it live, both or neither. read is the live version that the writer named, 0 for none.
-// It answers false, and changes nothing, when another version is live, the new one is not above all others, the scope is
-// gone or another scope has the id. That is also the answer when the store took the same save before, so the caller then
-// looks at what is live.
-func (s *Store) Save(ctx context.Context, v domain.Version, read int64) (bool, error) {
+// Save keeps a version, makes it live and runs bump, all of it or nothing. read is the live version that the writer named,
+// 0 for none. It answers false, and changes nothing, when another version is live, the new one is not above all others, the
+// scope is gone or another scope has the id. That is also the answer when the store took the same save before, so the
+// caller then looks at what is live.
+func (s *Store) Save(ctx context.Context, v domain.Version, read int64, bump rq.Stmt) (bool, error) {
 	warnings, err := json.Marshal(v.Warnings)
 	if err != nil {
 		return false, err
 	}
 	k, c := v.Kind, v.Scope
-	done, err := s.DB.Exec(ctx,
+	_, err = s.DB.Exec(ctx,
+		// Without a version, when a condition does not hold, the table refuses the row, and so the whole request.
 		rq.Stmt{SQL: "INSERT INTO forseti_version (tenant_id, kind, scope, version, doc_id, sha384, size, bytes, warnings, actor, at) " +
-			"SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE " + liveOf + " = ? AND ? > " + highestOf +
-			" AND NOT EXISTS (SELECT 1 FROM forseti_document WHERE kind = ? AND (scope = ? AND gone = 1 OR scope <> ? AND doc_id = ?))",
-			Args: []any{s.Tenant, k, c, v.Version, v.ID, v.SHA384, int64(len(v.Bytes)), v.Bytes, string(warnings), v.Actor,
-				s.Clock.Now().UnixMilli(), k, c, read, v.Version, k, c, k, c, k, c, c, v.ID}},
-		// The version above exists only if the statement before has just written it: a kept version is never above the live one.
-		rq.Stmt{SQL: "INSERT INTO forseti_document (tenant_id, kind, scope, doc_id, live_version) SELECT ?, ?, ?, ?, ? WHERE " + liveOf +
-			" = ? AND EXISTS (SELECT 1 FROM forseti_version WHERE kind = ? AND scope = ? AND version = ? AND version > ?) " +
+			"VALUES (?, ?, ?, (SELECT CASE WHEN " + liveOf + " = ? AND ? > " + highestOf +
+			" AND NOT EXISTS (SELECT 1 FROM forseti_document WHERE kind = ? AND (scope = ? AND gone = 1 OR scope <> ? AND doc_id = ?)) THEN ? END), " +
+			"?, ?, ?, ?, ?, ?, ?)",
+			Args: []any{s.Tenant, k, c, k, c, read, v.Version, k, c, k, c, k, c, c, v.ID, v.Version,
+				v.ID, v.SHA384, int64(len(v.Bytes)), v.Bytes, string(warnings), v.Actor, s.Clock.Now().UnixMilli()}},
+		rq.Stmt{SQL: "INSERT INTO forseti_document (tenant_id, kind, scope, doc_id, live_version) VALUES (?, ?, ?, ?, ?) " +
 			"ON CONFLICT (kind, scope) DO UPDATE SET doc_id = excluded.doc_id, live_version = excluded.live_version",
-			Args: []any{s.Tenant, k, c, v.ID, v.Version, k, c, read, k, c, v.Version, read}})
-	if err != nil {
-		return false, err
+			Args: []any{s.Tenant, k, c, v.ID, v.Version}},
+		bump)
+	if rq.IsConstraint(err) {
+		return false, nil
 	}
-	return done[0].RowsAffected != 0, nil
+	return err == nil, err
 }

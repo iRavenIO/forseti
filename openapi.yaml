@@ -58,8 +58,9 @@ paths:
         is bounded at 32 KiB. The list of warnings has the same bound, and its last entry then says how many are left out.
         The version inside the document must be above every version before it, else `version_not_higher`. A document that is
         live already is answered with 200 and writes nothing. No route removes a document: rules are withdrawn by saving a
-        higher version that names no key. An id that another scope has is `id_taken`, also when the group of that scope was
-        removed. A document of a removed group can be read and no longer saved: `scope_unknown`.
+        higher version that names no key. While the database holds less than what was published, `policy_behind` (503). A 503
+        can also come after the version was stored: the same request sent again answers 200. An id that another scope has is
+        `id_taken`, also when the group of that scope was removed. A document of a removed group can be read and no longer saved: `scope_unknown`.
       parameters:
         - { name: If-Match, in: header, schema: { type: string }, description: "the live version that was read, as in ETag. Without it `version_required`; another live version is `version_conflict`" }
         - { name: If-None-Match, in: header, schema: { type: string, enum: ["*"] }, description: "`*` in place of If-Match, for the first save" }

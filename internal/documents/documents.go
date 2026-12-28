@@ -21,6 +21,8 @@ import (
 	"github.com/iRavenIO/odin/pkg/errs"
 	"github.com/iRavenIO/odin/pkg/httpx"
 	"github.com/iRavenIO/odin/pkg/ids"
+	"github.com/iRavenIO/odin/pkg/queue"
+	"github.com/iRavenIO/odin/pkg/rq"
 )
 
 const (
@@ -38,7 +40,7 @@ type Keeper interface {
 	VersionOf(ctx context.Context, kind, scope string, version int64) (domain.Version, bool, error)
 	Highest(ctx context.Context, kind, scope string) (int64, error)
 	Holder(ctx context.Context, kind, id string) (string, error)
-	Save(ctx context.Context, v domain.Version, read int64) (bool, error)
+	Save(ctx context.Context, v domain.Version, read int64, bump rq.Stmt) (bool, error)
 }
 
 // Service answers the routes of the documents.
@@ -48,6 +50,9 @@ type Service struct {
 	Groups func(ctx context.Context) (map[string]bool, error)
 	// MaxBytes is the most bytes a document may have now.
 	MaxBytes func() int64
+	// Heads gives the published records, or an error while they are not open yet.
+	Heads func() (Heads, error)
+	Queue queue.Publisher
 }
 
 // Routes registers the routes. There is none that removes a document or a version.
@@ -256,6 +261,17 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	heads, err := s.Heads()
+	if err != nil {
+		return err
+	}
+	behind, err := heads.Behind(r.Context())
+	if err != nil {
+		return err
+	}
+	if behind {
+		return errs.New("policy_behind")
+	}
 	if err := s.exists(r.Context(), scope); err != nil {
 		return err
 	}
@@ -282,7 +298,7 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	v.Kind, v.Scope, v.Actor = kind, scope, c.User
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), finishSave)
 	defer cancel()
-	now, err := s.save(ctx, v, from)
+	now, err := s.keep(ctx, heads, v, from)
 	if err != nil {
 		return err
 	}
@@ -292,8 +308,8 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 }
 
 // save makes v live and answers with what is live then. A save whose bytes are live already writes nothing.
-func (s *Service) save(ctx context.Context, v domain.Version, from int64) (domain.Version, error) {
-	done, err := s.Store.Save(ctx, v, from)
+func (s *Service) save(ctx context.Context, v domain.Version, from int64, bump rq.Stmt) (domain.Version, error) {
+	done, err := s.Store.Save(ctx, v, from, bump)
 	if err != nil || done {
 		return v, err
 	}

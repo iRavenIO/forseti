@@ -241,6 +241,9 @@ const (
 	LayerMismatch signed.Refusal = "policy_layer_mismatch"
 	// IDClash is a layer with the id of a document of the place and other bytes.
 	IDClash signed.Refusal = "policy_id_clash"
+	// Conflict is for a place to give when the merge of the applying layers ends in a conflict. A block can bring one that the
+	// bases do not have. The conflict of the merge names the key and the block.
+	Conflict signed.Refusal = "policy_conflict"
 	// LayerMissing is an answer without the base of a scope that the held answer has and that still holds for the person.
 	LayerMissing signed.Refusal = "policy_layer_missing"
 	// LayerOlder is an answer with a lower version of such a base than the held one has.

@@ -48,7 +48,7 @@ Settings, changed in Odin:
 
 ## For a place that checks an answer
 
-The Go package [`envelope`](envelope) opens the signed answer. It needs the standard library and [`pkg/signed`](https://github.com/iRavenIO/odin/tree/main/pkg/signed) of `odin` only. An error never means that there is no policy.
+The Go package [`envelope`](envelope) opens the signed answer. `envelope` itself needs the standard library and [`pkg/signed`](https://github.com/iRavenIO/odin/tree/main/pkg/signed) of `odin` only. An error never means that there is no policy.
 
 | Function | What it gives |
 |---|---|
@@ -63,6 +63,19 @@ The place gives a function that reads the id and the version inside a layer's by
 A library in another language has to do every check of `Open`, `Held` and `OpenRecord`, this one too.
 
 Give the layers to the merge first and as not sent. The first paragraph of the package's documentation says why. [`envelope/testdata/stories.json`](envelope/testdata/stories.json) has the cases for a library in another language: at each step the answer, what the place knows, and the layers or the refusal. `go test ./envelope -run TestOpen_Stories -update` writes them anew, with new keys.
+
+### Conditions
+
+A layer can have a condition. Such a layer is a block: it takes part only when its condition is not false, and it can only narrow.
+
+- `Applying` gives the layers that take part, with the reason for each block. Call it each time a key is used, with the facts of that moment.
+- Unknown means that the block applies. A fact is unknown when it is missing, or when this place may not give it. An error in the condition does the same.
+- On a person's own device only the fact `place` is known. So no time and no repository leaves a block out there.
+- What the run, the project, the prompt or the model says is not a fact.
+- Two texts that differ only in the case of letters are unknown to each other. The parts of a repository's address have one form, which the comment of `FromGateway` names. A part in any other form is unknown, and a condition that has one is an error.
+- When a set names two values that have no order, a run may end with either.
+
+`Settings` of the package [`envelope/fold`](envelope/fold) merges the layers, folds them with the settings of a run, and checks the result. A merged answer in which a limited key has no value, or one outside a limit, is refused with `policy_conflict`. This package also needs `go/policy` of [`aviary`](https://github.com/iRavenIO/aviary). [`envelope/testdata/when/cases.json`](envelope/testdata/when/cases.json) has conditions and facts with the answer to each.
 
 ## Test
 

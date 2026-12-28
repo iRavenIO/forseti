@@ -14,8 +14,20 @@
 // github.com/iRavenIO/odin/pkg/signed. This package adds the checks that make sense for policy only. An error always means
 // that nothing may be concluded. It never means that there is no policy.
 //
-// A layer with a condition (When) belongs to the one without, the base of its scope, and can only narrow it. This package
-// does not read conditions. A place that cannot judge one merges the layer as if it applied.
+// A layer with a condition (When) is a block. It belongs to the layer without one, the base of its scope, and can only
+// narrow. Applying gives the layers that take part in the merge. A block is left out only when its condition is false:
+// a fact that is missing, or that this place may not give, and every error in the condition make it apply. On a person's
+// own device only the fact place is known. So no time and no repository leaves a block out there.
+//
+// A fact holds for the moment in which a key is used. So a place calls Applying at each question and keeps no facts. It may
+// keep a merged policy under MergeKey. Blocks that apply can end in a conflict that the bases alone do not have. That is
+// the refusal Conflict, and never a looser answer.
+//
+// A block may name a set of values. When two of them have no order, such as allowlist and agent-mcp of run.network.mode, a
+// run may end with either, also in place of a value for which nobody can say that it was more open.
+//
+// Settings of the package fold beside this one does what the first paragraph says, folds the result with the settings of a
+// run, and checks it.
 //
 // The files that are not tests import the standard library and pkg/signed only, so that a program on a device can use the
 // package.

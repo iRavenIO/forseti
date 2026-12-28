@@ -46,6 +46,20 @@ Settings, changed in Odin:
 | `forseti.effective.hours` | 1 | 720 | 72 |
 | `forseti.documents.max_kib` | 1 | 256 | 64 |
 
+## For a place that checks an answer
+
+The Go package [`envelope`](envelope) opens the signed answer. It needs the standard library and [`pkg/signed`](https://github.com/iRavenIO/odin/tree/main/pkg/signed) of `odin` only. An error never means that there is no policy.
+
+| Function | What it gives |
+|---|---|
+| `Open` | The checked layers of a new answer, on a cluster or on a device |
+| `Held` | On a device: the layers it took last, and since when they are expired |
+| `OpenRecord` | The documents of the installation, for work that no person starts |
+
+The answer is signed. The published record that `OpenRecord` reads is not: whoever can write the cache can change it, for example say that there is no document, or misspell `when` so that a layer with a condition is read as one without. So let only Odin's services write the cache.
+
+Give the layers to the merge first and as not sent. The first paragraph of the package's documentation says why. [`envelope/testdata/stories.json`](envelope/testdata/stories.json) has the cases for a library in another language: at each step the answer, what the place knows, and the layers or the refusal. `go test ./envelope -run TestOpen_Stories -update` writes them anew, with new keys.
+
 ## Test
 
 ```sh

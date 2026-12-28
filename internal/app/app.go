@@ -18,12 +18,14 @@ import (
 	"time"
 
 	root "github.com/iRavenIO/forseti"
+	"github.com/iRavenIO/forseti/internal/alerts"
 	"github.com/iRavenIO/forseti/internal/documents"
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/effective"
 	"github.com/iRavenIO/forseti/internal/groups"
 	"github.com/iRavenIO/forseti/internal/head"
 	"github.com/iRavenIO/forseti/internal/store"
+	"github.com/iRavenIO/forseti/internal/view"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
@@ -145,7 +147,11 @@ type program struct {
 	keys     effective.Keys
 	reads    effective.Reads
 	reader   atomic.Pointer[keeper.Reader]
-	behind   Standing
+	behind   alerts.Standing
+	book     alerts.Book
+	// documents is made by keeper.
+	documents *documents.Service
+	once      sync.Once
 	// headsOpen says that the heads were written, and the signing key made, since this copy started.
 	headsOpen, headsFailed bool
 }
@@ -178,7 +184,8 @@ func (p *program) open() (err error) {
 
 // connect gives the parts of the program its stores.
 func (p *program) connect() {
-	p.behind = Standing{Alerts: Alerts{Queue: p.queue}, Key: storeBehind}
+	p.behind = alerts.Standing{Alerts: alerts.Alerts{Queue: p.queue}, Key: storeBehind}
+	p.book.Table, p.book.Alerts, p.book.Clock = p.store(), alerts.Alerts{Queue: p.queue}, p.clock
 	p.keys.Store, p.keys.Queue, p.keys.Clock = p.store(), p.queue, p.clock
 	p.reads = p.store()
 }
@@ -314,6 +321,22 @@ func (p *program) heads() (documents.Heads, error) {
 	return records{r, p}, nil
 }
 
+// state gives the statement that reads the epoch and the seq of a kind, when the database is not behind what was published.
+func (p *program) state(ctx context.Context, kind string) (rq.Stmt, error) {
+	r := p.reader.Load()
+	if r == nil {
+		return rq.Stmt{}, errs.New("policy_not_ready")
+	}
+	behind, err := records{r, p}.Behind(ctx)
+	if err == nil && behind {
+		err = errs.New("policy_behind")
+	}
+	if err != nil {
+		return rq.Stmt{}, err
+	}
+	return r.ReadState(kind)
+}
+
 // pass writes the published records again, and tells of what the queue did not take. Before they are open there is nothing
 // to do: to open them writes them. The service that signs also ends an old key.
 func (p *program) pass(ctx context.Context) error {
@@ -326,8 +349,29 @@ func (p *program) pass(ctx context.Context) error {
 		again = p.keys.Pass
 	}
 	err := again(ctx)
-	_, unknown := records{r, p}.Behind(ctx)
+	behind, unknown := records{r, p}.Behind(ctx)
+	if p.service == keeping && !behind && unknown == nil {
+		// What a database that came back from a backup says about the alerts is old.
+		if err := p.book.Pass(ctx, p.keeper().InConflict); err != nil && ctx.Err() == nil {
+			logx.Event(ctx, "alert.pass_failed")
+		}
+	}
 	return errors.Join(err, unknown)
+}
+
+// keeper is the one part of this copy that saves and checks documents.
+func (p *program) keeper() *documents.Service {
+	p.once.Do(func() {
+		p.documents = &documents.Service{
+			Store:    p.store(),
+			Groups:   groups.Published{Cache: p.cache}.Existing,
+			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
+			Heads:    p.heads,
+			Queue:    p.queue,
+			Conflict: p.book.InConflict,
+		}
+	})
+	return p.documents
 }
 
 // router registers the routes of the service.
@@ -340,19 +384,14 @@ func (p *program) router() *authz.Router {
 		Verifier:     verifier,
 	})
 	if p.service == keeping {
-		service := &documents.Service{
-			Store:    p.store(),
-			Groups:   groups.Published{Cache: p.cache}.Existing,
-			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
-			Heads:    p.heads,
-			Queue:    p.queue,
-		}
-		service.Routes(rt)
+		p.keeper().Routes(rt)
+		views := &view.Views{Store: p.reads, People: verifier, Groups: groups.Published{Cache: p.cache}.Existing, State: p.state, Conflict: p.book.Found}
+		views.Routes(rt)
 	}
 	if p.service == answering {
 		p.keys.Routes(rt)
 		answers := &effective.Answers{Keys: &p.keys, Store: p.reads, Cache: p.cache, Clock: p.clock,
-			Hours: func() int64 { return p.settings.Int("forseti.effective.hours") }}
+			Hours: func() int64 { return p.settings.Int("forseti.effective.hours") }, Conflict: p.book.Found}
 		answers.Routes(rt)
 	}
 	return rt
@@ -376,6 +415,17 @@ func (p *program) followGroups(ctx context.Context, work *sync.WaitGroup) {
 			}
 		}
 	})
+}
+
+// followUsers raises an alert for each key that changes the groups of a user, until ctx ends.
+func (p *program) followUsers(ctx context.Context) {
+	for ctx.Err() == nil {
+		_ = p.queue.Consume(ctx, "EVENTS", "forseti-documents-users", []string{alerts.UserUpdated}, p.book.Handle)
+		select {
+		case <-ctx.Done():
+		case <-time.After(checkEvery):
+		}
+	}
 }
 
 // health adds the two health routes to the internal port.
@@ -414,6 +464,7 @@ func (p *program) serve(ctx context.Context) error {
 
 	if p.service == keeping {
 		p.followGroups(background, &work)
+		work.Go(func() { p.followUsers(background) })
 	}
 	again := &documents.Pass{Write: p.pass, Clock: p.clock}
 	work.Go(func() { again.Run(background) })

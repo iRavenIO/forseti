@@ -1,4 +1,4 @@
-package app
+package alerts
 
 import (
 	"context"

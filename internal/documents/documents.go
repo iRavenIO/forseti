@@ -16,6 +16,7 @@ import (
 
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/groups"
+	"github.com/iRavenIO/forseti/internal/parsed"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/credential"
 	"github.com/iRavenIO/odin/pkg/errs"
@@ -40,7 +41,9 @@ type Keeper interface {
 	VersionOf(ctx context.Context, kind, scope string, version int64) (domain.Version, bool, error)
 	Highest(ctx context.Context, kind, scope string) (int64, error)
 	Holder(ctx context.Context, kind, id string) (string, error)
-	Save(ctx context.Context, v domain.Version, read int64, bump rq.Stmt) (bool, error)
+	Save(ctx context.Context, v domain.Version, read, state int64, bump rq.Stmt) (bool, error)
+	State(ctx context.Context, kind string) (int64, error)
+	LiveBytes(ctx context.Context, kind string) ([]domain.Version, int64, error)
 }
 
 // Service answers the routes of the documents.
@@ -53,6 +56,11 @@ type Service struct {
 	// Heads gives the published records, or an error while they are not open yet.
 	Heads func() (Heads, error)
 	Queue queue.Publisher
+	// Conflict is told of a save that was accepted although two groups' documents conflict, with the state of the documents.
+	Conflict func(ctx context.Context, state int64)
+
+	parsed parsed.Documents
+	pairs  pairs
 }
 
 // Routes registers the routes. There is none that removes a document or a version.
@@ -65,6 +73,7 @@ func (s *Service) Routes(rt *authz.Router) {
 	rt.Handle("GET /forseti/v1/documents/{kind}/{scope}/versions", s.listVersions, read)
 	rt.Handle("GET /forseti/v1/documents/{kind}/{scope}/versions/{version}", s.showVersion, read)
 	rt.Handle("PUT /forseti/v1/documents/{kind}/{scope}", s.put, write)
+	rt.Handle("POST /forseti/v1/documents/{kind}/{scope}/check", s.checkOnly, read)
 }
 
 func (s *Service) listKinds(w http.ResponseWriter, _ *http.Request) error {
@@ -251,6 +260,36 @@ func named(h http.Header) (int64, error) {
 	return 0, errs.New("version_required")
 }
 
+// ready gives the published records when they are open and the database is not behind them.
+func (s *Service) ready(ctx context.Context) (Heads, error) {
+	heads, err := s.Heads()
+	if err != nil {
+		return nil, err
+	}
+	behind, err := heads.Behind(ctx)
+	if err == nil && behind {
+		err = errs.New("policy_behind")
+	}
+	return heads, err
+}
+
+// body reads the document of a request.
+func (s *Service) body(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != mediaType {
+		return nil, httpx.Invalid("Content-Type")
+	}
+	most := s.MaxBytes()
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, most))
+	var large *http.MaxBytesError
+	if errors.As(err, &large) {
+		return nil, errs.New("document_too_large", map[string]any{"max_bytes": most})
+	}
+	if err != nil {
+		return nil, httpx.Invalid("body")
+	}
+	return b, nil
+}
+
 func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	c := credential.From(r.Context())
 	if c.Kind != credential.User || c.User == "" {
@@ -261,16 +300,13 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	heads, err := s.Heads()
+	accept, err := acceptOf(r)
 	if err != nil {
 		return err
 	}
-	behind, err := heads.Behind(r.Context())
+	heads, err := s.ready(r.Context())
 	if err != nil {
 		return err
-	}
-	if behind {
-		return errs.New("policy_behind")
 	}
 	if err := s.exists(r.Context(), scope); err != nil {
 		return err
@@ -279,17 +315,9 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != mediaType {
-		return httpx.Invalid("Content-Type")
-	}
-	most := s.MaxBytes()
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, most))
-	var large *http.MaxBytesError
-	if errors.As(err, &large) {
-		return errs.New("document_too_large", map[string]any{"max_bytes": most})
-	}
+	b, err := s.body(w, r)
 	if err != nil {
-		return httpx.Invalid("body")
+		return err
 	}
 	v, err := read(b)
 	if err != nil {
@@ -298,7 +326,7 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	v.Kind, v.Scope, v.Actor = kind, scope, c.User
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), finishSave)
 	defer cancel()
-	now, err := s.keep(ctx, heads, v, from)
+	now, err := s.keep(ctx, heads, v, from, accept)
 	if err != nil {
 		return err
 	}
@@ -307,35 +335,71 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 		"sha384": now.SHA384, "warnings": now.Warnings})
 }
 
-// save makes v live and answers with what is live then. A save whose bytes are live already writes nothing.
-func (s *Service) save(ctx context.Context, v domain.Version, from int64, bump rq.Stmt) (domain.Version, error) {
-	done, err := s.Store.Save(ctx, v, from, bump)
-	if err != nil || done {
-		return v, err
+// tries is how often a save is checked again when another document was saved, or a group removed, since the check.
+const tries = 5
+
+// save makes v live and answers with what is live then. A save whose bytes are live already writes nothing. Any other is
+// checked against the live documents, and is stored only if they are still the same.
+func (s *Service) save(ctx context.Context, v domain.Version, from int64, accept bool, bump rq.Stmt) (domain.Version, error) {
+	for range tries {
+		all, parsed, state, err := s.live(ctx, v.Kind)
+		if err != nil {
+			return v, err
+		}
+		if i := slices.IndexFunc(all, func(l domain.Version) bool { return l.Scope == v.Scope }); i >= 0 {
+			if done, err := standing(v, all[i], from); done || err != nil {
+				return all[i], err
+			}
+		}
+		conflict, err := permitted(v, parsed, accept)
+		if err != nil {
+			return v, err
+		}
+		stored, err := s.Store.Save(ctx, v, from, state, bump)
+		if err != nil {
+			return v, err
+		}
+		if stored {
+			if conflict {
+				s.Conflict(ctx, state)
+			}
+			return v, nil
+		}
+		live, _, err := s.Store.LiveOf(ctx, v.Kind, v.Scope)
+		if err != nil {
+			return v, err
+		}
+		if done, err := standing(v, live, from); done || err != nil {
+			return live, err
+		}
+		holder, err := s.Store.Holder(ctx, v.Kind, v.ID)
+		if err != nil {
+			return v, err
+		}
+		if holder != "" && holder != v.Scope {
+			return v, errs.New("id_taken", map[string]any{"id": v.ID, "scope": holder})
+		}
+		highest, err := s.Store.Highest(ctx, v.Kind, v.Scope)
+		if err != nil {
+			return v, err
+		}
+		if v.Version <= highest {
+			return v, errs.New("version_not_higher", map[string]any{"version": v.Version, "highest": highest})
+		}
 	}
-	live, _, err := s.Store.LiveOf(ctx, v.Kind, v.Scope)
-	if err != nil {
-		return v, err
+	return v, errs.New("documents_busy")
+}
+
+// standing looks at the live version of the scope, which is the zero Version when there is none. It is true when v is live
+// already.
+func standing(v, live domain.Version, from int64) (bool, error) {
+	switch {
+	case live.Gone:
+		return false, errs.New("scope_unknown")
+	case live.SHA384 == v.SHA384:
+		return true, nil
+	case live.Version != from:
+		return false, errs.New("version_conflict", map[string]any{"version": live.Version})
 	}
-	if live.Gone {
-		return v, errs.New("scope_unknown")
-	}
-	if live.SHA384 == v.SHA384 {
-		return live, nil
-	}
-	if live.Version != from {
-		return v, errs.New("version_conflict", map[string]any{"version": live.Version})
-	}
-	holder, err := s.Store.Holder(ctx, v.Kind, v.ID)
-	if err != nil {
-		return v, err
-	}
-	if holder != "" && holder != v.Scope {
-		return v, errs.New("id_taken", map[string]any{"id": v.ID, "scope": holder})
-	}
-	highest, err := s.Store.Highest(ctx, v.Kind, v.Scope)
-	if err != nil {
-		return v, err
-	}
-	return v, errs.New("version_not_higher", map[string]any{"version": v.Version, "highest": highest})
+	return false, nil
 }

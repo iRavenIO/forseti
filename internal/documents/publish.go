@@ -24,12 +24,12 @@ type Heads interface {
 }
 
 // keep saves a version, writes the record and tells of it.
-func (s *Service) keep(ctx context.Context, heads Heads, v domain.Version, from int64) (domain.Version, error) {
+func (s *Service) keep(ctx context.Context, heads Heads, v domain.Version, from int64, accept bool) (domain.Version, error) {
 	bump, err := heads.Bump(v.Kind)
 	if err != nil {
 		return v, err
 	}
-	now, err := s.save(ctx, v, from, bump)
+	now, err := s.save(ctx, v, from, accept, bump)
 	if err != nil {
 		return v, err
 	}

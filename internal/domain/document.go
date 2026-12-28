@@ -13,6 +13,8 @@ func init() {
 	errs.Register("version_required", 428, "The header If-Match must name the version that was read, or If-None-Match must be * for the first save.")
 	errs.Register("policy_not_ready", 503, "Forseti is not ready yet. This does not mean that there is no policy.")
 	errs.Register("policy_behind", 503, "The database holds less than what was published. It came back from a backup, and an owner has to start a new epoch.")
+	errs.Register("old_key_closed", 409, "The old signing key does not open, and a planned change needs it. When the key service was only away, try again. When the key is lost, use the reason lost.")
+	errs.Register("epoch_too_high", 409, "The published record names an epoch that is too high to be true. Delete the record forseti:live:run from the cache if it is false, or name its epoch in epoch_above.")
 	errs.Register("document_too_large", 413, "The document is larger than the installation allows.")
 }
 

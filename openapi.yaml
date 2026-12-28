@@ -105,6 +105,43 @@ paths:
         "200": { $ref: "#/components/responses/Document" }
         "304": { description: If-None-Match names this version }
         "default": { $ref: "#/components/responses/Error" }
+  /forseti/v1/acts/epoch:
+    post:
+      summary: Begins a new epoch with a new signing key (forseti.epoch.start, which only the owner has, a signed-in person only).
+      description: |
+        After an error, send the same request again with the same Idempotency-Key: it finishes what is missing and makes no
+        second epoch. The same key with another body, or from another person, is `idempotency_conflict`. `old_key_closed` (409): `changed` needs the old key,
+        which does not open; when it is lost, use `lost`. `policy_behind` (503): the database holds less than what was
+        published, so only `restored` is taken. `policy_not_ready` (503): there is no signing key, or it is not open yet.
+        `epoch_too_high` (409): the published record names an epoch that is too high to be true.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1, maxLength: 128 }, description: "printable ASCII without spaces" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [changed, stolen, lost, restored] }
+                versions_above: { type: integer, minimum: 0, maximum: 4503599627370496, default: 0, description: "only with `restored`: every document that is saved from now on, also a new one, must have a version above it. It cannot be lowered" }
+                epoch_above: { type: integer, minimum: 0, maximum: 4294967295, default: 0, description: "only with `restored`: the highest epoch that a device has named" }
+      responses:
+        "200":
+          description: the epoch that this request began
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [epoch, reason, kid]
+                properties:
+                  epoch: { type: integer, minimum: 2 }
+                  reason: { type: string }
+                  kid: { type: string, description: the new signing key }
+        "default": { $ref: "#/components/responses/Error" }
   /forseti/.well-known/jwks.json:
     get:
       summary: The public keys that are in use, as a JWK set (no credential).

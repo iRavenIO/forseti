@@ -17,6 +17,7 @@ import (
 	"github.com/iRavenIO/forseti/envelope"
 	"github.com/iRavenIO/forseti/internal/documents"
 	"github.com/iRavenIO/odin/pkg/cache"
+	"github.com/iRavenIO/odin/pkg/clock"
 	"github.com/iRavenIO/odin/pkg/ids"
 	"github.com/iRavenIO/odin/pkg/queue"
 	"github.com/iRavenIO/odin/pkg/rq"
@@ -26,9 +27,15 @@ import (
 // copyOf is a copy of a service inside the test, with its published records open.
 func (s *setup) copyOf(t *testing.T, service string) *program {
 	t.Helper()
-	p := &program{service: service, db: s.db, cache: s.stack.Cache(), queue: s.stack.Queue(), sealer: s.sealer(t, service),
+	return s.copyAt(t, service, clock.System{})
+}
+
+// copyAt is such a copy with a clock of the test.
+func (s *setup) copyAt(t *testing.T, service string, now clock.Clock) *program {
+	t.Helper()
+	p := &program{service: service, db: s.db, cache: s.stack.Cache(), queue: s.stack.Queue(), sealer: s.sealer(t, service), clock: now,
 		boot: boot{baseURL: s.stack.Var("ODIN_BASE_URL"), tenant: s.stack.Tenant}}
-	p.behind = Standing{Alerts: Alerts{Queue: p.queue}, Key: storeBehind}
+	p.connect()
 	require.True(t, p.openHeads(t.Context()))
 	return p
 }
@@ -261,7 +268,7 @@ func TestPublish_AStoreThatIsBehind(t *testing.T) {
 func (s *setup) lose(t *testing.T) {
 	t.Helper()
 	var empty []rq.Stmt
-	for _, name := range []string{"document", "version", "signing_key", "epoch", "state"} {
+	for _, name := range []string{"document", "version", "signing_key", "epoch", "state", "restored"} {
 		empty = append(empty, rq.Stmt{SQL: "DELETE FROM forseti_" + name})
 	}
 	_, err := s.db.Exec(t.Context(), empty...)

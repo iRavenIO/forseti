@@ -14,6 +14,7 @@ import (
 
 	"github.com/iRavenIO/forseti/internal/effective"
 	"github.com/iRavenIO/odin/pkg/cache"
+	"github.com/iRavenIO/odin/pkg/clock"
 	"github.com/iRavenIO/odin/pkg/ids"
 	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/sealer"
@@ -169,8 +170,9 @@ func TestKeys_OnlyOneServiceCanOpenThem(t *testing.T) {
 func TestKeys_AFailedFirstOpenIsTriedAgain(t *testing.T) {
 	s := prepare(t)
 	s.migrate(t)
-	p := &program{service: answering, db: s.db, cache: s.stack.Cache(), sealer: s.sealer(t, keeping),
+	p := &program{service: answering, db: s.db, cache: s.stack.Cache(), sealer: s.sealer(t, keeping), clock: clock.System{},
 		boot: boot{baseURL: s.stack.Var("ODIN_BASE_URL"), tenant: s.stack.Tenant}}
+	p.connect()
 	// This token may not seal with the key, so none can be made.
 	require.False(t, p.openHeads(t.Context()))
 	require.Empty(t, s.read(t, "SELECT id FROM forseti_signing_key"))

@@ -4,7 +4,7 @@ The policy service of Odin. It will keep the rules for agents: one document for 
 A signed-in person gets the documents that hold for that person, signed.
 The place where the work happens checks the signature and decides by itself.
 Forseti takes no part in a single decision and never sees content.
-**It is being built.** It keeps the documents of the installation and of its groups, and publishes what is current. The signed answer comes next.
+**It is being built.** It keeps the documents of the installation and of its groups, publishes what is current, and changes its signing key. The signed answer comes next.
 
 ## What you need
 
@@ -31,7 +31,7 @@ bin/forseti documents
 | First argument | What it does |
 |---|---|
 | `documents` | Checks each policy document whole, saves it and keeps every version. The routes are in [`openapi.yaml`](openapi.yaml) |
-| `effective` | Makes the signing key at its first start, and publishes its public part. Will give the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack |
+| `effective` | Makes the signing key at its first start, publishes its public part, and begins a new epoch when the owner asks. Will give the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack |
 | `migrate` | Makes the tables and the streams of the queue. A second run changes nothing |
 | `version` | Prints the release |
 
@@ -59,11 +59,61 @@ Until `effective` has made the first key there is no key and no published record
 - Every save of a document raises `seq`, a group's too. The group's document itself is not in the record.
 - A save first compares the record with the database. When the cache is away then, nothing is stored and the answer is `503`.
 - A save writes the record before it answers. When that fails the answer is `503`, although the version is stored. Send the same `PUT` again: it answers `200` and writes the record. The same holds when the event below cannot be sent.
-- `documents` writes the record again every 60 seconds, so a cache that was emptied has it back.
-- When the record is above the database, or the database has no epoch although there is a record, the database came back from a backup. Forseti then raises the alert `forseti.store.behind`, and each `PUT` answers `503 policy_behind`.
+- Both services write the record again every 60 seconds, so a cache that was emptied has it back.
+- When the record is above the database, or the database has no epoch although there is a record, the database came back from a backup. Forseti then raises the alert `forseti.store.behind`, and each `PUT` answers `503 policy_behind`. See [After a restore](#after-a-restore).
 - Go code reads the record with `OpenRecord`, see below.
 
 After the record is written, `odin.forseti.document.changed` tells of the save: `{"kind","scope","id","version","sha384","by"}`. It never holds a document. It can come twice.
+
+### A new signing key
+
+An epoch is the life of one signing key. Only the owner can begin a new one, as a signed-in person, at `effective`:
+
+```sh
+curl -X POST "$ODIN_BASE_URL/forseti/v1/acts/epoch" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: key-2026-12" -d '{"reason":"changed"}'
+```
+
+| Reason | When | The old key |
+|---|---|---|
+| `changed` | A planned change | Signs the change too, and stays published for 720 hours |
+| `stolen` | Somebody else may know the key | Ends at once |
+| `lost` | The key does not open any more. `changed` then answers `409 old_key_closed` | Ends at once |
+| `restored` | The database came back from a backup, see below | Ends at once |
+
+The answer is `{"epoch","reason","kid"}`. After an error, send the same request with the same `Idempotency-Key`: it finishes what is missing and makes no second epoch. The same key with another body, or from another person, is `409 idempotency_conflict`.
+
+`odin.forseti.epoch.changed` tells of it: `{"epoch","reason","by"}`. It can come twice, and a request that is sent again tells of its epoch again, also when there is a later one.
+
+### After a restore
+
+**After every restore of the database, begin an epoch with the reason `restored`.**
+
+- What is lost: every document and version that was saved after the backup, and every epoch that began after it. A device may still hold them.
+- When only the database was put back, Forseti sees it by the published record: the alert `forseti.store.behind`, and `503 policy_behind` for each save and for the other three reasons.
+- When the cache was put back with the database, or emptied, and the services were started again, **nothing on the server shows it**. Devices that saw a later epoch refuse the answers, and name that epoch.
+
+What to do:
+
+1. Bring the tables up to date with `forseti migrate`. Leave the services running: each copy remembers the highest epoch that it has read, and that can be the only trace of it.
+2. Send the one call that repairs it, with an `Idempotency-Key` that was never used. A key from before the backup belongs to its old epoch, and begins nothing.
+
+   ```sh
+   curl -X POST "$ODIN_BASE_URL/forseti/v1/acts/epoch" -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" -H "Idempotency-Key: restore-2026-12-28" \
+     -d '{"reason":"restored","versions_above":40,"epoch_above":3}'
+   ```
+
+   | Number | What to give |
+   |---|---|
+   | `versions_above` | The highest version that any document had before the restore, or more. When you do not know it, give a number that is surely higher. It cannot be lowered later |
+   | `epoch_above` | The highest epoch that a device names in its refusal, or 0 when none does |
+
+   When it answers `503 policy_not_ready`, the database lost its signing key too. Only a start of `effective` makes a new one: start it again, and send the call again.
+3. When a service still answers `policy_behind` after this, or the alert stays longer than two minutes, a copy remembers a higher epoch. Send the call again with a new `Idempotency-Key` and a higher `epoch_above`.
+4. Save the lost documents again. Until then the state of the backup holds.
+
+From then on every document needs a version above `versions_above`, also a new one and one that the restored database does not know. So a version that a device may have seen never comes back with other content. With `versions_above` 0 only the versions that the restored database still knows are safe from that.
 
 Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1) and `ODIN_LOG_LEVEL=debug`.
 

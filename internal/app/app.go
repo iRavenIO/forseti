@@ -143,6 +143,7 @@ type program struct {
 	settings *settings.Set
 	clock    clock.Clock
 	keys     effective.Keys
+	reads    effective.Reads
 	reader   atomic.Pointer[keeper.Reader]
 	behind   Standing
 	// headsOpen says that the heads were written, and the signing key made, since this copy started.
@@ -179,6 +180,7 @@ func (p *program) open() (err error) {
 func (p *program) connect() {
 	p.behind = Standing{Alerts: Alerts{Queue: p.queue}, Key: storeBehind}
 	p.keys.Store, p.keys.Queue, p.keys.Clock = p.store(), p.queue, p.clock
+	p.reads = p.store()
 }
 
 func (p *program) close() {
@@ -330,9 +332,9 @@ func (p *program) pass(ctx context.Context) error {
 
 // router registers the routes of the service.
 func (p *program) router() *authz.Router {
-	verifier := credential.NewVerifier(credential.Config{BaseURL: p.baseURL, Tenant: p.tenant}, p.cache, clock.System{})
+	verifier := credential.NewVerifier(credential.Config{BaseURL: p.baseURL, Tenant: p.tenant}, p.cache, p.clock)
 	rt := authz.NewRouter(authz.Deps{
-		Limits:       httpx.Limits{Product: product, Cache: p.cache, Clock: clock.System{}, Proxies: p.proxies},
+		Limits:       httpx.Limits{Product: product, Cache: p.cache, Clock: p.clock, Proxies: p.proxies},
 		BaseURL:      p.baseURL,
 		InstallState: p.install.Phase,
 		Verifier:     verifier,
@@ -349,6 +351,9 @@ func (p *program) router() *authz.Router {
 	}
 	if p.service == answering {
 		p.keys.Routes(rt)
+		answers := &effective.Answers{Keys: &p.keys, Store: p.reads, Cache: p.cache, Clock: p.clock,
+			Hours: func() int64 { return p.settings.Int("forseti.effective.hours") }}
+		answers.Routes(rt)
 	}
 	return rt
 }

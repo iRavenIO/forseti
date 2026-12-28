@@ -32,7 +32,8 @@ type Answer struct {
 	Groups []string
 	// Layers are the installation's, then each group's in the order of Groups. In a scope the base comes first.
 	Layers []Layer
-	// Merged is a JSON object for display and for a client without a merge of its own. The layers are what counts.
+	// Merged is a JSON object for display and for a client without a merge of its own. The layers are what counts. It has the
+	// bases only. Body writes beside it, in "blocks", the id, the source and the condition of each block that may narrow it.
 	Merged jsontext.Value
 }
 
@@ -79,7 +80,30 @@ func (a Answer) Body() (jsontext.Value, error) {
 		out = append(out, b...)
 	}
 	out = append(append(out, `],"merged":`...), a.Merged...)
-	return append(out, '}'), nil
+	return append(append(append(out, `,"blocks":`...), a.blocks()...), '}'), nil
+}
+
+// blocks lists the layers that have a condition, beside the merged policy, which leaves them out.
+func (a Answer) blocks() []byte {
+	out := []byte("[")
+	for _, l := range a.Layers {
+		if l.When == nil {
+			continue
+		}
+		if len(out) > 1 {
+			out = append(out, ',')
+		}
+		out = append(append(out, `{"id":`...), quoted(l.ID)...)
+		out = append(append(out, `,"source":`...), quoted(l.Source)...)
+		out = append(append(append(out, `,"when":`...), l.When...), '}')
+	}
+	return append(out, ']')
+}
+
+// quoted gives a text as JSON. The texts were written once before, so they are valid.
+func quoted(text string) []byte {
+	b, _ := jsontext.AppendQuote(nil, text)
+	return b
 }
 
 func readAnswer(body jsontext.Value) (Answer, error) {

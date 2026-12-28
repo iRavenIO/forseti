@@ -1,10 +1,10 @@
 # Forseti
 
-The policy service of Odin. It will keep the rules for agents: one document for the whole installation and one for each group.
+The policy service of Odin. It keeps the rules for agents: one document for the whole installation and one for each group.
 A signed-in person gets the documents that hold for that person, signed.
 The place where the work happens checks the signature and decides by itself.
 Forseti takes no part in a single decision and never sees content.
-**It is being built.** It keeps the documents of the installation and of its groups, publishes what is current, and changes its signing key. The signed answer comes next.
+**It is being built.** It keeps the documents of the installation and of its groups, publishes what is current, changes its signing key, and gives each person the signed answer.
 
 ## What you need
 
@@ -31,7 +31,7 @@ bin/forseti documents
 | First argument | What it does |
 |---|---|
 | `documents` | Checks each policy document whole, saves it and keeps every version. The routes are in [`openapi.yaml`](openapi.yaml) |
-| `effective` | Makes the signing key at its first start, publishes its public part, and begins a new epoch when the owner asks. Will give the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack |
+| `effective` | Makes the signing key at its first start, publishes its public part, and begins a new epoch when the owner asks. Gives the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack |
 | `migrate` | Makes the tables and the streams of the queue. A second run changes nothing |
 | `version` | Prints the release |
 
@@ -45,6 +45,24 @@ Only `effective` can open the signing key, `odin-forseti-signing` in the key ser
 | `GET /forseti/.well-known/epochs` | Every statement about a signing key, in order |
 
 Until `effective` has made the first key there is no key and no published record. Both routes then answer `503 policy_not_ready`. That means "not ready yet", never "no policy".
+
+### The signed answer
+
+`GET /forseti/v1/effective/run` at `effective` gives the caller the documents that hold for the caller, merged and signed. It takes no name of another person.
+
+| Caller | Taken |
+|---|---|
+| A person signed in to one of Odin's own applications | Yes |
+| A person signed in to another application | With the scope `forseti.effective` |
+| A key | With the scope `forseti.effective`, for the user that it names |
+
+- The layers are the installation's document, then those of the person's groups by the id of the group. The document of a removed group is a layer as long as the credential names the group.
+- **An answer without layers is the only thing that says that Forseti has nothing for this person.** Every error means that nothing may be concluded: keep the answer you hold, or close.
+- `409 policy_conflict`: two documents cannot hold together. Nothing is signed. The answer names the key and both documents.
+- `503 policy_behind`: the database holds less than what was published, or the published record cannot be read.
+- An answer lives for `forseti.effective.hours`. With its `ETag` in `If-None-Match` the route answers `304` in the first half of that time, as long as nothing changed, the setting too.
+- One user may ask 60 times a minute, all credentials together.
+- `merged` is for display. `limits` in it is a list, because one key can have two. The conditions in `blocks` may narrow it further.
 
 ### The published record
 

@@ -22,7 +22,7 @@ func TestOpenAPI_AgreesWithRoutes(t *testing.T) {
 		}
 	}
 	for _, service := range Services {
-		p := &program{service: service, boot: boot{baseURL: "https://forseti.test"}}
+		p := &program{service: service, clock: clock.System{}, boot: boot{baseURL: "https://forseti.test"}}
 		p.install = install.NewReader(nil, clock.System{})
 		for _, r := range p.router().Routes() {
 			served = append(served, strings.ReplaceAll(r.Pattern, "...}", "}"))

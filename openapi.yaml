@@ -105,6 +105,39 @@ paths:
         "200": { $ref: "#/components/responses/Document" }
         "304": { description: If-None-Match names this version }
         "default": { $ref: "#/components/responses/Error" }
+  /forseti/v1/effective/{kind}:
+    parameters: [{ $ref: "#/components/parameters/Kind" }]
+    get:
+      summary: The policy documents that hold for the caller, merged and signed (a signed-in person; another application or a key with the scope forseti.effective).
+      description: |
+        A key has to name a user, by itself or with the header Odin-User. An application whose token does not tell the groups
+        is `forbidden`. An answer without layers says that Forseti has nothing for this person; no error says that.
+        `policy_conflict` (409) when two documents cannot hold together: `details` has `key`, `documents` (scope, id and
+        version of both) and `more`, the count of further conflicts. `policy_behind` (503) while the database holds less than
+        what was published, or the published record cannot be read. `policy_not_ready` (503) while there is no signing key
+        that opens. `rate_limited` (429) above 60 calls a minute for one user.
+      parameters:
+        - { name: If-None-Match, in: header, schema: { type: string }, description: "the ETag of the answer that the caller holds" }
+      responses:
+        "200":
+          description: |
+            A JWS with the typ `forseti-effective+jws`. Its payload has the person in `sub`, the kind in `name`, `epoch`, `seq`,
+            `iat`, `exp`, and in `body` the members `groups`, `layers`, `merged` (`force`, `defaults` and `limits`, for display)
+            and `blocks`, the layers that may narrow it further. The package `envelope` opens it.
+          headers:
+            ETag: { schema: { type: string }, description: "the state of the answer and the time it was made" }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [payload, protected, signature]
+                properties:
+                  payload: { type: string }
+                  protected: { type: string }
+                  signature: { type: string }
+        "304": { description: "the answer that the caller holds is the current one, and less than half of its life is over. ETag is the one that the caller sent" }
+        "default": { $ref: "#/components/responses/Error" }
   /forseti/v1/acts/epoch:
     post:
       summary: Begins a new epoch with a new signing key (forseti.epoch.start, which only the owner has, a signed-in person only).

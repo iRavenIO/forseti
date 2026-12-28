@@ -1,0 +1,247 @@
+package effective
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/iRavenIO/aviary/go/policy"
+	"github.com/iRavenIO/forseti/envelope"
+	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/odin/pkg/authz"
+	"github.com/iRavenIO/odin/pkg/cache"
+	"github.com/iRavenIO/odin/pkg/clock"
+	"github.com/iRavenIO/odin/pkg/credential"
+	"github.com/iRavenIO/odin/pkg/errs"
+	"github.com/iRavenIO/odin/pkg/rq"
+	"github.com/iRavenIO/odin/pkg/signed"
+	"github.com/iRavenIO/odin/pkg/signed/keeper"
+)
+
+// tries is how often the documents are read when a new epoch begins between the reading and the signature.
+const tries = 3
+
+// Reads is what an answer needs of the store.
+type Reads interface {
+	Layers(ctx context.Context, state rq.Stmt, kind string, groups []string) (epoch, seq int64, all []domain.Layer, found bool, err error)
+}
+
+// Answers gives each caller the documents that hold for that caller, merged and signed.
+type Answers struct {
+	Keys  *Keys
+	Store Reads
+	Cache cache.Client
+	Clock clock.Clock
+	// Hours is how long an answer lives now.
+	Hours func() int64
+
+	parsed parsed
+}
+
+// Routes registers the route. It takes no name of another person.
+func (a *Answers) Routes(rt *authz.Router) {
+	rt.Handle("GET /forseti/v1/effective/{kind}", a.answer, callers)
+}
+
+func (a *Answers) answer(w http.ResponseWriter, r *http.Request) error {
+	ctx, c, kind := r.Context(), credential.From(r.Context()), r.PathValue("kind")
+	if kind != domain.Run {
+		return errs.New("kind_unknown")
+	}
+	groups, err := groupsOf(c)
+	if err != nil {
+		return err
+	}
+	if err := a.count(ctx, c.User); err != nil {
+		return err
+	}
+	hours := a.Hours()
+	life := time.Duration(hours) * time.Hour
+	// The life is a part of the state: an answer that was made for a shorter one ends before half of the new one is over.
+	of := append(slices.Clone(groups), "hours:"+strconv.FormatInt(hours, 10))
+	s, err := a.sign(ctx, kind, c.User, groups, life)
+	if err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Cache-Control", "private, no-cache")
+	h.Set("Vary", "Authorization, Odin-User")
+	// The answer was made all the same, so a 304 has passed every check that a full answer passes. It names the tag that the
+	// client has: a new one would name a later time than the answer that the client holds.
+	for tag := range strings.SplitSeq(strings.Join(r.Header.Values("If-None-Match"), ","), ",") {
+		if signed.NotModified(tag, s.at, life, s.kid, s.epoch, s.seq, of) {
+			h.Set("ETag", strings.TrimPrefix(strings.TrimSpace(tag), "W/"))
+			w.WriteHeader(http.StatusNotModified)
+			return nil
+		}
+	}
+	h.Set("ETag", signed.ETag(s.kid, s.epoch, s.seq, of, s.at.Unix()))
+	h.Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(s.document)
+	return nil
+}
+
+type signedAnswer struct {
+	document   []byte
+	kid        string
+	epoch, seq int64
+	at         time.Time
+}
+
+// sign reads what holds for a person and signs it with the epoch and the seq that were read with it.
+func (a *Answers) sign(ctx context.Context, kind, person string, groups []string, life time.Duration) (signedAnswer, error) {
+	opened := a.Keys.keeper.Load()
+	if opened == nil {
+		return signedAnswer{}, errs.New("policy_not_ready")
+	}
+	state, err := opened.ReadState(kind)
+	if err != nil {
+		return signedAnswer{}, err
+	}
+	for range tries {
+		epoch, seq, layers, found, err := a.Store.Layers(ctx, state, kind, groups)
+		if err != nil {
+			return signedAnswer{}, err
+		}
+		if !found {
+			// There was an epoch when the key was opened, so the database has lost it.
+			return signedAnswer{}, errs.New("policy_behind")
+		}
+		now := a.Clock.Now()
+		seal := func(body []byte) ([]byte, error) {
+			return opened.Sign(ctx, envelope.Type, keeper.Document{Subject: person, Name: kind, IssuedAt: now.Unix(),
+				Expires: now.Add(life).Unix(), Body: body}, epoch, seq)
+		}
+		body, conflict := a.body(groups, layers)
+		if conflict != nil {
+			// Whether the store is behind comes before what stands in it.
+			body = []byte("{}")
+		}
+		document, err := seal(body)
+		if errors.Is(err, keeper.ErrEpoch) {
+			continue
+		}
+		if err != nil {
+			return signedAnswer{}, unsigned(err)
+		}
+		if conflict != nil {
+			return signedAnswer{}, conflict
+		}
+		kid, err := signerOf(document)
+		return signedAnswer{document, kid, epoch, seq, now}, err
+	}
+	return signedAnswer{}, errs.New("policy_not_ready")
+}
+
+// unsigned gives an error of the signature the code that the caller knows.
+func unsigned(err error) error {
+	switch {
+	case errors.Is(err, keeper.ErrBehind), errors.Is(err, keeper.ErrHead), errors.Is(err, keeper.ErrNoEpoch):
+		return errs.New("policy_behind")
+	case errors.Is(err, keeper.ErrKeyClosed):
+		return errs.New("policy_not_ready")
+	}
+	return err
+}
+
+// body makes the body of an answer. No layer is left out: what cannot be read or merged is an error.
+func (a *Answers) body(groups []string, all []domain.Layer) ([]byte, error) {
+	out := envelope.Answer{Groups: groups}
+	var bases, together []policy.Layer
+	for _, l := range all {
+		p, err := a.parsed.read(l)
+		if err != nil {
+			return nil, err
+		}
+		source := envelope.GroupSource + l.Scope
+		out.Layers = append(out.Layers, envelope.Layer{Source: source, ID: l.ID, Version: l.Version, SHA384: l.SHA384, Bytes: l.Bytes, When: l.When})
+		one := policy.Layer{Source: source, Policy: p}
+		if together = append(together, one); l.When == nil {
+			bases = append(bases, one)
+		}
+	}
+	// A block may apply at any time. So the documents have to hold together also when every block does.
+	if _, err := policy.MergeLayers(together...); err != nil {
+		return nil, conflicting(err)
+	}
+	merged, err := policy.MergeLayers(bases...)
+	if err != nil {
+		return nil, conflicting(err)
+	}
+	if out.Merged, err = shown(merged); err != nil {
+		return nil, err
+	}
+	return out.Body()
+}
+
+// conflicting names the key and the two documents of a conflict, and nothing of what they say.
+func conflicting(err error) error {
+	var conflict *policy.ConflictError
+	if !errors.As(err, &conflict) || len(conflict.Conflicts) == 0 {
+		return err
+	}
+	type document struct {
+		Scope   string `json:"scope"`
+		ID      string `json:"id"`
+		Version int64  `json:"version"`
+	}
+	first := conflict.Conflicts[0]
+	var documents []document
+	for _, l := range first.Between {
+		documents = append(documents, document{strings.TrimPrefix(l.Source, envelope.GroupSource), l.Policy.ID(), l.Policy.Version()})
+	}
+	return errs.New("policy_conflict", map[string]any{"key": first.Path.String(), "documents": documents, "more": len(conflict.Conflicts) - 1})
+}
+
+// shown is a merged policy for display. The limits are a list, because two of them can be for one key.
+func shown(p *policy.Policy) ([]byte, error) {
+	type limit struct {
+		Key      string         `json:"key"`
+		Values   []policy.Value `json:"values,omitempty"`
+		Patterns []string       `json:"patterns,omitzero"`
+		Min      *float64       `json:"min,omitempty"`
+		Max      *float64       `json:"max,omitempty"`
+	}
+	limits := []limit{}
+	for _, l := range p.Limits() {
+		one := limit{Key: l.Key()}
+		// A limit has one of three forms. An empty list of patterns allows nothing, so it is shown only where it is the form.
+		if values, ok := l.Values(); ok {
+			one.Values = values
+		} else if patterns, ok := l.Patterns(); ok {
+			one.Patterns = append([]string{}, patterns...)
+		} else {
+			one.Min, one.Max, _ = l.Range()
+		}
+		limits = append(limits, one)
+	}
+	return json.Marshal(map[string]any{"force": p.Force(), "defaults": p.Defaults(), "limits": limits})
+}
+
+// signerOf reads the kid of the key that signed. The keeper chose it, and the ETag has to name the same one.
+func signerOf(document []byte) (string, error) {
+	var form struct {
+		Protected string `json:"protected"`
+	}
+	if err := json.Unmarshal(document, &form); err != nil {
+		return "", err
+	}
+	b, err := base64.RawURLEncoding.DecodeString(form.Protected)
+	if err != nil {
+		return "", err
+	}
+	var header struct {
+		Kid string `json:"kid"`
+	}
+	if err := json.Unmarshal(b, &header); err != nil || header.Kid == "" {
+		return "", errors.New("effective: a signed answer names no key")
+	}
+	return header.Kid, nil
+}

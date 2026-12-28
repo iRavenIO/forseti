@@ -33,8 +33,14 @@ func (s *setup) copyOf(t *testing.T, service string) *program {
 // copyAt is such a copy with a clock of the test.
 func (s *setup) copyAt(t *testing.T, service string, now clock.Clock) *program {
 	t.Helper()
+	return s.copyFor(t, service, now, s.stack.Var("ODIN_BASE_URL"))
+}
+
+// copyFor is such a copy with a base address of the test.
+func (s *setup) copyFor(t *testing.T, service string, now clock.Clock, base string) *program {
+	t.Helper()
 	p := &program{service: service, db: s.db, cache: s.stack.Cache(), queue: s.stack.Queue(), sealer: s.sealer(t, service), clock: now,
-		boot: boot{baseURL: s.stack.Var("ODIN_BASE_URL"), tenant: s.stack.Tenant}}
+		boot: boot{baseURL: base, tenant: s.stack.Tenant}}
 	p.connect()
 	require.True(t, p.openHeads(t.Context()))
 	return p

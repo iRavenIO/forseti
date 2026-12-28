@@ -58,6 +58,10 @@ The Go package [`envelope`](envelope) opens the signed answer. It needs the stan
 
 The answer is signed. The published record that `OpenRecord` reads is not: whoever can write the cache can change it, for example say that there is no document, or misspell `when` so that a layer with a condition is read as one without. So let only Odin's services write the cache.
 
+The place gives a function that reads the id and the version inside a layer's bytes. It must be the reader that the merge uses, never a search for `id:`: the two could read one document differently, and a layer could then take away a document of the place. When the id or the version differs from what the layer says, the whole answer is refused, and a device keeps the one it held.
+
+A library in another language has to do every check of `Open`, `Held` and `OpenRecord`, this one too.
+
 Give the layers to the merge first and as not sent. The first paragraph of the package's documentation says why. [`envelope/testdata/stories.json`](envelope/testdata/stories.json) has the cases for a library in another language: at each step the answer, what the place knows, and the layers or the refusal. `go test ./envelope -run TestOpen_Stories -update` writes them anew, with new keys.
 
 ## Test

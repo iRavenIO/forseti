@@ -1,6 +1,7 @@
 package envelope_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -15,6 +16,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +75,8 @@ const (
 	strict = "force: {run: {profile: strict}}\n"
 	// The space and the escapes are kept.
 	condition = `{ "all": [ {"fact": "repo.label", "has": "\u0070ci"} ],  "n": 1.0 }`
+	// searched begins the names of the stories that a search in the bytes fails.
+	searched = "a search misreads the id "
 )
 
 func company(version int) envelope.Layer {
@@ -353,6 +358,33 @@ func allStories(t *testing.T) stories {
 	later := company(7)
 	later.Version = 8
 	cluster("version other than in the bytes", seal(41, answer(later)), envelope.LayerMismatch, nil)
+	device("id other than in the bytes", open(seal(40, good()), good()),
+		refused(seal(41, answer(hidden, team(2))), envelope.LayerMismatch), held(good()))
+	device("version other than in the bytes", open(seal(40, good()), good()),
+		refused(seal(41, answer(later, team(2))), envelope.LayerMismatch), held(good()))
+
+	// What a search for the id and the version reads differently from the merge. Each layer says acme, and version 7 where
+	// says has no other.
+	const top = "schema: 1\nkind: Policy\n"
+	for _, c := range []struct {
+		name, bytes string
+		refusal     signed.Refusal
+		says        int64
+	}{
+		{"in a comment", "# id: acme\n# version: 7\n" + top + "id: cluster\nversion: 999\n", envelope.LayerMismatch, 0},
+		{"behind a quoted key", top + "\"id\": cluster\n\"version\": 999\n# id: acme\n# version: 7\n", envelope.LayerMismatch, 0},
+		{"of a key that is there twice", top + "id: acme\nid: cluster\nversion: 7\n", envelope.LayerUnreadable, 0},
+		{"in a nested part", top + "force: {run: {network: {allow: [{id: acme, host: a.example}]}}}\nid: cluster\nversion: 7\n", envelope.LayerMismatch, 0},
+		{"in a text", top + "force: {run: {env: {NOTE: 'id: acme version: 7'}}}\nid: cluster\nversion: 999\n", envelope.LayerMismatch, 0},
+		{"of the version only, in a comment", "# version: 7\n" + top + "id: acme\nversion: 999\n", envelope.LayerMismatch, 0},
+		{"that is right, behind a comment", "# id: cluster\n# version: 999\n" + top + "id: acme\nversion: 7\n", "", 0},
+		{"in a text at the start of a line, before an escaped key", top + "force: {run: {env: {NOTE: \"a\nid: acme\nversion: 7\n\"}}}\n" +
+			"\"\\u0069d\": cluster\n\"\\u0076ersion\": 999\n", envelope.LayerMismatch, 0},
+		{"of a version that begins with 0", top + "id: acme\nversion: 010\n", envelope.LayerMismatch, 8},
+	} {
+		l := envelope.Layer{Source: envelope.Installation, ID: "acme", Version: cmp.Or(c.says, 7), SHA384: digest(c.bytes), Bytes: []byte(c.bytes)}
+		cluster(searched+c.name, seal(41, answer(l)), c.refusal, []envelope.Layer{l}, func(s *step) { s.Own = mine(layer("", "cluster", 3, strict)) })
+	}
 	device("id of the system file", open(seal(40, good()), good()),
 		step{Do: "open", document: seal(41, answer(company(8), team(2))), Own: mine(layer("", "acme", 3, "")), Refusal: envelope.IDClash}, held(good()),
 		step{Do: "held", Own: mine(layer("", "acme", 3, "")), Refusal: envelope.IDClash})
@@ -514,6 +546,27 @@ func TestOpen_StoriesOfTheFiles(t *testing.T) {
 		}
 		t.Run(s.Name, func(t *testing.T) { f.run(t, s) })
 	}
+}
+
+// A search for the id and the version must not pass the stories that are there against it.
+func TestOpen_StoriesThatASearchFails(t *testing.T) {
+	id, version := regexp.MustCompile(`id: *([a-z0-9-]+)`), regexp.MustCompile(`version: *([0-9]+)`)
+	search := func(b []byte) (string, int64, error) {
+		n, err := strconv.ParseInt(string(version.FindSubmatch(b)[1]), 0, 64)
+		return string(id.FindSubmatch(b)[1]), n, err
+	}
+	f, tried := allStories(t), 0
+	for _, s := range f.Stories {
+		if !strings.HasPrefix(s.Name, "cluster: "+searched) {
+			continue
+		}
+		tried++
+		x := f.expect(t, s.Place, s.Steps[0], nil)
+		x.Read = search
+		_, err := envelope.Open(t.Context(), []byte(s.Steps[0].document), x)
+		require.Equal(t, s.Steps[0].Refusal != "", err == nil, s.Name)
+	}
+	require.Equal(t, 9, tried)
 }
 
 func TestOpen_GivesWhatWasSealed(t *testing.T) {

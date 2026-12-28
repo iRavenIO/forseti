@@ -56,6 +56,9 @@ func prepare(t *testing.T) *setup {
 	keepEntry(t, entries, cache.Key("odin", "settings", "forseti"))
 	setEntry(t, entries, cache.Key("odin", "settings", "forseti"), map[string]any{"v": 1, "values": map[string]any{}})
 
+	keepEntry(t, entries, headKey)
+	require.NoError(t, entries.Del(t.Context(), headKey))
+
 	s.program = filepath.Join(t.TempDir(), "forseti")
 	// With the race detector: a program that touches one thing from two sides at once fails here, and not some day.
 	out, err := exec.Command("go", "build", "-race", "-o", s.program, "../../cmd/forseti").CombinedOutput()
@@ -149,8 +152,9 @@ func TestMigrate_ASecondRunChangesNothing(t *testing.T) {
 	s := prepare(t)
 	s.migrate(t)
 	tables, applied := s.tables(t, "forseti"), s.read(t, migrations)
-	require.Equal(t, []string{"forseti_document", "forseti_schema_migration", "forseti_version"}, tables)
-	require.Len(t, applied, 1)
+	require.Equal(t, []string{"forseti_document", "forseti_epoch", "forseti_schema_migration", "forseti_signing_key",
+		"forseti_state", "forseti_version"}, tables)
+	require.Len(t, applied, 2)
 	s.migrate(t)
 	require.Equal(t, tables, s.tables(t, "forseti"))
 	require.Equal(t, applied, s.read(t, migrations))
@@ -240,7 +244,8 @@ func TestServices_StartReadyAndStopOnSIGTERM(t *testing.T) {
 				"http://" + r.internal + "/healthz": 200, "http://" + r.internal + "/readyz": 200,
 				"http://" + r.internal + "/metrics": 200, "http://" + r.public + "/readyz": 404,
 				// The routes of the documents are those of one service only.
-				"http://" + r.public + "/forseti/v1/kinds": map[string]int{keeping: 401, effective: 404}[service],
+				"http://" + r.public + "/forseti/v1/kinds": map[string]int{keeping: 401, answering: 404}[service],
+				"http://" + r.public + jwks:                map[string]int{keeping: 404, answering: 200}[service],
 			} {
 				status, _ := call(t, http.MethodGet, url, "", "")
 				require.Equal(t, want, status, url)

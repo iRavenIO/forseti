@@ -11,7 +11,7 @@ import (
 )
 
 // The only kind is the policy of a run, as go/policy reads it. Nothing outside this file knows the form of a document.
-const run = "run"
+const run = domain.Run
 
 var kinds = []Kind{{Name: run, Document: "Policy"}}
 

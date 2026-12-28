@@ -31,11 +31,20 @@ bin/forseti documents
 | First argument | What it does |
 |---|---|
 | `documents` | Checks each policy document whole, saves it and keeps every version. The routes are in [`openapi.yaml`](openapi.yaml) |
-| `effective` | Will give the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack. No route yet |
+| `effective` | Makes the signing key at its first start, and publishes its public part. Will give the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack |
 | `migrate` | Makes the tables and the streams of the queue. A second run changes nothing |
 | `version` | Prints the release |
 
 A service answers on `ODIN_HTTP_ADDR` (`:8080`), and on `ODIN_INTERNAL_ADDR` (`:8081`) with `/healthz`, `/readyz` and `/metrics`. It is ready when Odin's settings service has published the settings of Forseti.
+
+Only `effective` can open the signing key, `odin-forseti-signing` in the key service. Give the credentials of `documents` no right to it. At its first start `effective` is ready only when the key service has sealed the new key. When the key service later refuses to open it, `effective` still answers these two routes, which need no credential:
+
+| Route | Answers |
+|---|---|
+| `GET /forseti/.well-known/jwks.json` | The public keys that are in use, as a JWK set |
+| `GET /forseti/.well-known/epochs` | Every statement about a signing key, in order |
+
+Before the first start of `effective` there is no key and no published record. Both routes then answer `503 policy_not_ready`. That means "not ready yet", never "no policy".
 
 Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1) and `ODIN_LOG_LEVEL=debug`.
 

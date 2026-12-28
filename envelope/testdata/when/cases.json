@@ -1,0 +1,3897 @@
+{
+  "cases": [
+    {
+      "name": "repo.owner is:acme",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"acme\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.owner is:acme: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.owner is:acme: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"acme\"}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "repo.owner is_not:other",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is_not\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.owner is_not:other: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is_not\":\"acme\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.owner is_not:other: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is_not\":\"other\"}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "time.weekday is:1",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is\":1}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.weekday is:1: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is\":2}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.weekday is:1: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is\":1}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.weekday"
+      ]
+    },
+    {
+      "name": "time.weekday is_not:2",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is_not\":2}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.weekday is_not:2: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is_not\":1}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.weekday is_not:2: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is_not\":2}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.weekday"
+      ]
+    },
+    {
+      "name": "repo.owner in:[other,acme]",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"in\":[\"other\",\"acme\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.owner in:[other,acme]: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"in\":[\"other\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.owner in:[other,acme]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"in\":[\"other\",\"acme\"]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "repo.owner not_in:[other]",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"not_in\":[\"other\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.owner not_in:[other]: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"not_in\":[\"other\",\"acme\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.owner not_in:[other]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"not_in\":[\"other\"]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "time.weekday in:[1,2]",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"in\":[1,2]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.weekday in:[1,2]: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"in\":[6,7]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.weekday in:[1,2]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"in\":[1,2]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.weekday"
+      ]
+    },
+    {
+      "name": "time.weekday not_in:[6,7]",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"not_in\":[6,7]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.weekday not_in:[6,7]: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"not_in\":[1,2]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.weekday not_in:[6,7]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"not_in\":[6,7]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.weekday"
+      ]
+    },
+    {
+      "name": "repo.labels has:production",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"production\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.labels has:production: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.labels has:production: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"production\"}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "repo.labels has_not:test",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has_not\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.labels has_not:test: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has_not\":\"production\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.labels has_not:test: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has_not\":\"test\"}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "repo.labels any_in:[test,production]",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"any_in\":[\"test\",\"production\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.labels any_in:[test,production]: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"any_in\":[\"test\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.labels any_in:[test,production]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"any_in\":[\"test\",\"production\"]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "repo.labels none_in:[test]",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"none_in\":[\"test\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "repo.labels none_in:[test]: the other way",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"none_in\":[\"test\",\"production\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "repo.labels none_in:[test]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"none_in\":[\"test\"]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "time.minute above:449",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"above\":449}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.minute above:449: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"above\":450}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.minute above:449: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"above\":449}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "time.minute below:451",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"below\":451}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.minute below:451: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"below\":450}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.minute below:451: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"below\":451}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "time.minute between:[450,450]",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[450,450]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.minute between:[450,450]: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[451,500]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.minute between:[450,450]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[450,450]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "time.minute outside:[451,500]",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"outside\":[451,500]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "time.minute outside:[451,500]: the other way",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"outside\":[450,450]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "time.minute outside:[451,500]: without the fact",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"outside\":[451,500]}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "a place",
+      "when": "{\"all\":[{\"fact\":\"place\",\"is\":\"cluster\"}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "true"
+    },
+    {
+      "name": "another place",
+      "when": "{\"all\":[{\"fact\":\"place\",\"is\":\"device\"}]}",
+      "place": "cluster",
+      "facts": null,
+      "is": "false"
+    },
+    {
+      "name": "one false and one unknown",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"acme\"},{\"fact\":\"repo.name\",\"is\":\"web\"},{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "one true and one unknown",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"acme\"},{\"fact\":\"repo.name\",\"is\":\"web\"},{\"fact\":\"repo.host\",\"is\":\"git.example.com\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.name"
+      ]
+    },
+    {
+      "name": "a fact of two answers",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "x"
+          ]
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "y"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "a fact of another type",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": "production"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "a fact of another source",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.labels",
+          "value": [
+            "x"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "a fact of a source of its own",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "run",
+          "name": "repo.labels",
+          "value": [
+            "x"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "a fact of no source",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "",
+          "name": "repo.labels",
+          "value": [
+            "x"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "an empty text",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": ""
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "a repository without labels",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": []
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a time that is not the clock's",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is\":2}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "name": "time.weekday",
+          "value": 1
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "time.weekday"
+      ]
+    },
+    {
+      "name": "a place that is given as a fact",
+      "when": "{\"all\":[{\"fact\":\"place\",\"is\":\"device\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "name": "place",
+          "value": "device"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a fact that is not in the table",
+      "when": "{\"all\":[{\"fact\":\"repo.stars\",\"above\":3}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.stars"
+      ]
+    },
+    {
+      "name": "a device and time.minute between:[480,1080]",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[480,1080]}]}",
+      "place": "device",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "a device and time.minute outside:[480,1080]",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"outside\":[480,1080]}]}",
+      "place": "device",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "a device and time.minute between:[0,1439]",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[0,1439]}]}",
+      "place": "device",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "a device and time.minute above:1439",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"above\":1439}]}",
+      "place": "device",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "time.minute"
+      ]
+    },
+    {
+      "name": "a device and labels",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "device",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "a device and place",
+      "when": "{\"all\":[{\"fact\":\"place\",\"is\":\"cluster\"}]}",
+      "place": "device",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a place that is not known",
+      "when": "{\"all\":[{\"fact\":\"place\",\"is\":\"cluster\"}]}",
+      "place": "elsewhere",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "place"
+      ]
+    },
+    {
+      "name": "a text in other letters",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"Acme\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "not a text in other letters",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is_not\":\"Acme\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "a label in other letters",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"web\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "no label in other letters",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"none_in\":[\"web\",\"test\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "a label that is there in the right letters too",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"any_in\":[\"web\",\"production\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another form of a remote: \"git.example.com.\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com."
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git.example.com:443\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com:443"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"me@git.example.com\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "me@git.example.com"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git.example.com/\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com/"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"/acme\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "/acme"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"acme/\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme/"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"acme//web\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme//web"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"x/../acme\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "x/../acme"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"ac%6de\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "ac%6de"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"./acme\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "./acme"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"acm\\u00e9\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acmé"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"acme\\u00a0\"",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme "
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.owner"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"web.git\"",
+      "when": "{\"all\":[{\"fact\":\"repo.name\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.name",
+          "value": "web.git"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.name"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"web.GIT\"",
+      "when": "{\"all\":[{\"fact\":\"repo.name\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.name",
+          "value": "web.GIT"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.name"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"web/\"",
+      "when": "{\"all\":[{\"fact\":\"repo.name\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.name",
+          "value": "web/"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.name"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"web?x\"",
+      "when": "{\"all\":[{\"fact\":\"repo.name\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.name",
+          "value": "web?x"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.name"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"web\\x00\"",
+      "when": "{\"all\":[{\"fact\":\"repo.name\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.name",
+          "value": "web\u0000"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.name"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"..\"",
+      "when": "{\"all\":[{\"fact\":\"repo.name\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.name",
+          "value": ".."
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.name"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git\\u3002example.com\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git。example.com"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git.example.com\\u3002\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com。"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"\\uff47it.example.com\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "ｇit.example.com"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \".git.example.com\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": ".git.example.com"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git..example.com\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git..example.com"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git.example.com\\x00\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com\u0000"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git.example.com\\v\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com\u000b"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"git.example.com\\u00a0\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com "
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"b\\u00fccher.example\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "bücher.example"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"127.1\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "127.1"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"2130706433\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "2130706433"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"0x7f000001\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "0x7f000001"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"127.0.0.0x1\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "127.0.0.0x1"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"127.0.0.01\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "127.0.0.01"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"::ffff:127.0.0.1\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "::ffff:127.0.0.1"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"0:0:0:0:0:0:0:1\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "0:0:0:0:0:0:0:1"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"[::1]\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "[::1]"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"fe80::1%en0\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "fe80::1%en0"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "a host in its form: 127.0.0.1",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"127.0.0.1\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "127.0.0.1"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another host in its form: 127.0.0.1",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "127.0.0.1"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a host in its form: ::1",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"::1\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "::1"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another host in its form: ::1",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "::1"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a host in its form: xn--bcher-kva.example",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"xn--bcher-kva.example\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "xn--bcher-kva.example"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another host in its form: xn--bcher-kva.example",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "xn--bcher-kva.example"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a host in its form: localhost",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"localhost\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "localhost"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another host in its form: localhost",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "localhost"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a host in its form: git.1a",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"git.1a\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.1a"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another host in its form: git.1a",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.1a"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a host in its form: git.example.0xyz",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"git.example.0xyz\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.0xyz"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another host in its form: git.example.0xyz",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.0xyz"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "an owner with a sign",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "~a-b_c.d"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "a name that only begins as one with .git",
+      "when": "{\"all\":[{\"fact\":\"repo.name\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.name",
+          "value": "web.github.io"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "an owner in a group",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"acme/web\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme/web"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "another owner in a group",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"acme/web\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme/app"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "half past eight in Berlin in January",
+      "when": "{\"zone\":\"Europe/Berlin\",\"all\":[{\"fact\":\"time.minute\",\"between\":[480,1080]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "exactly half past eight in Berlin in January",
+      "when": "{\"zone\":\"Europe/Berlin\",\"all\":[{\"fact\":\"time.minute\",\"between\":[510,510]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "outside working hours in Berlin in January",
+      "when": "{\"zone\":\"Europe/Berlin\",\"all\":[{\"fact\":\"time.minute\",\"outside\":[480,1080]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "half past eight in Berlin in July",
+      "when": "{\"zone\":\"Europe/Berlin\",\"all\":[{\"fact\":\"time.minute\",\"between\":[480,1080]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-07-05T06:30:00Z"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "exactly half past eight in Berlin in July",
+      "when": "{\"zone\":\"Europe/Berlin\",\"all\":[{\"fact\":\"time.minute\",\"between\":[510,510]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-07-05T06:30:00Z"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "outside working hours in Berlin in July",
+      "when": "{\"zone\":\"Europe/Berlin\",\"all\":[{\"fact\":\"time.minute\",\"outside\":[480,1080]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-07-05T06:30:00Z"
+        }
+      ],
+      "is": "false"
+    },
+    {
+      "name": "Sunday in UTC",
+      "when": "{\"all\":[{\"fact\":\"time.weekday\",\"is\":7}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-03T23:30:00Z"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "Monday in Berlin at the same moment",
+      "when": "{\"zone\":\"Europe/Berlin\",\"all\":[{\"fact\":\"time.weekday\",\"is\":1}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-03T23:30:00Z"
+        }
+      ],
+      "is": "true"
+    },
+    {
+      "name": "no tests",
+      "when": "{}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an empty list of tests",
+      "when": "{\"all\":[]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "tests that are null",
+      "when": "{\"all\":null}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a test that is no object",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},3]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an empty test",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a test without a fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"is\":\"acme\",\"has\":\"x\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a test without an operator",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.owner\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a test with two operators",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\",\"in\":[\"other\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an operator that is not known",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.owner\",\"matches\":\"a*\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an operator in other letters",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"IS\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a member that is not known",
+      "when": "{\"any\":[],\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a member twice",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}],\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a zone that is not known",
+      "when": "{\"zone\":\"Europe/Atlantis\",\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an empty zone",
+      "when": "{\"zone\":\"\",\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "the zone of the machine",
+      "when": "{\"zone\":\"Local\",\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a zone that is null",
+      "when": "{\"zone\":null,\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a zone that is a path",
+      "when": "{\"zone\":\"../etc\",\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a number for a text",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":3}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a text for a number",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"above\":\"3000\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a list for a text",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":[\"other\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an operator of numbers on a text",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"above\":3}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an operator of lists on a text",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"has\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an operator of texts on a list",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an empty list to be in",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"in\":[]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an empty list to share",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"any_in\":[]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a mixed list",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"in\":[\"other\",3]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "three bounds",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[1,2,3]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "one bound",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[1]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "bounds that are turned round",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"between\":[1080,400]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "no value on a fact that is not in the table",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.stars\",\"above\":null}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a text for a number on such a fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.stars\",\"above\":\"x\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "bounds that are turned round on such a fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.stars\",\"between\":[3,1]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an empty list on such a fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.stars\",\"in\":[]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a number that is too large on such a fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.stars\",\"is\":1e999}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an operator that is not known on such a fact",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.stars\",\"matches\":3}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a host with letters that no host in ASCII has",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.host\",\"is\":\"b\\u00fccher.example\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a name with .git in a list",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"other\"},{\"fact\":\"repo.name\",\"not_in\":[\"web\",\"app.git\"]}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a value that is null",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":null}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "an empty value",
+      "when": "{\"all\":[{\"fact\":\"repo.owner\",\"is\":\"\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    },
+    {
+      "name": "a number beyond exact numbers",
+      "when": "{\"all\":[{\"fact\":\"time.minute\",\"above\":9007199254740992}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "clock",
+          "now": "2027-01-04T07:30:00Z"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "git.example.com"
+        },
+        {
+          "source": "gateway",
+          "name": "repo.owner",
+          "value": "acme"
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "production",
+            "Web"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unreadable": true
+    }
+  ]
+}

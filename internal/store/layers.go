@@ -19,7 +19,7 @@ func (s *Store) Layers(ctx context.Context, state rq.Stmt, kind string, groups [
 	}
 	// A document whose version is missing comes out without bytes, and never as no document.
 	rows, err := s.DB.Query(ctx, rq.Weak, rq.Stmt{SQL: "SELECT s.epoch, s.seq, d.scope, COALESCE(d.doc_id, ''), COALESCE(d.live_version, 0), " +
-		"COALESCE(v.sha384, ''), v.bytes FROM (" + state.SQL + ") s LEFT JOIN forseti_document d ON d.kind = ? AND d.scope IN (?" +
+		"COALESCE(v.sha384, ''), v.bytes, COALESCE(d.gone, 0) FROM (" + state.SQL + ") s LEFT JOIN forseti_document d ON d.kind = ? AND d.scope IN (?" +
 		strings.Repeat(", ?", len(groups)) + ") LEFT JOIN forseti_version v ON v.kind = d.kind AND v.scope = d.scope AND v.version = d.live_version " +
 		"ORDER BY d.scope <> '" + domain.Installation + "', d.scope", Args: args})
 	if err != nil {
@@ -28,7 +28,7 @@ func (s *Store) Layers(ctx context.Context, state rq.Stmt, kind string, groups [
 	for rows.Next() {
 		var l domain.Layer
 		var scope *string
-		if err := rows.Scan(&epoch, &seq, &scope, &l.ID, &l.Version, &l.SHA384, &l.Bytes); err != nil {
+		if err := rows.Scan(&epoch, &seq, &scope, &l.ID, &l.Version, &l.SHA384, &l.Bytes, &l.Gone); err != nil {
 			return 0, 0, nil, false, err
 		}
 		found = true

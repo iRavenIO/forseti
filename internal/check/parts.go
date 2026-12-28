@@ -150,3 +150,20 @@ func LimitFor(all []policy.Limit, key string) (policy.Limit, bool) {
 	}
 	return all[i], true
 }
+
+// Outside tells whether a setting breaks the limit that holds for its key.
+func Outside(all []policy.Limit, s Setting) bool {
+	key := s.Key
+	if s.Row.Path == environment {
+		// One limit holds for all variables.
+		key = environment
+	}
+	l, found := LimitFor(all, key)
+	if !found {
+		return false
+	}
+	if _, patterns := l.Patterns(); patterns && s.Value.Kind() == policy.List {
+		return slices.ContainsFunc(s.Value.Items(), func(entry policy.Value) bool { return !l.AllowsEntry(entry) })
+	}
+	return !l.Allows(s.Value)
+}

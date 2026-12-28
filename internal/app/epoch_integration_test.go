@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -342,6 +343,10 @@ func TestEpoch_AfterATotalLoss(t *testing.T) {
 	raised, cleared := 0, 0
 	a.until(t, "every alert has ended", func() bool {
 		for _, m := range told() {
+			// The act clears the alert for a conflict too, whether there was one or not.
+			if !strings.Contains(string(m.Data), `"forseti.store.behind"`) {
+				continue
+			}
 			switch m.Type {
 			case "forseti.alert.raised":
 				raised++

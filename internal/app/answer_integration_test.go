@@ -269,12 +269,12 @@ func TestAnswer_AConflictIsNotSigned(t *testing.T) {
 
 func TestAnswer_NothingIsSignedWithoutTheRecord(t *testing.T) {
 	a := serveAnswers(t)
-	group := ids.New("grp")
-	a.groups(t, group)
-	a.save(t, theDocument, text(1, "force: { run: { network: { mode: allowlist } } }\n"), "If-None-Match", "*")
-	a.save(t, placeOfGroup(group), named("red", "1", "force: { run: { network: { mode: agent-mcp } } }\n"), "If-None-Match", "*")
+	blue, red := ids.New("grp"), ids.New("grp")
+	a.groups(t, blue, red)
+	a.save(t, placeOfGroup(blue), named("blue", "1", "force: { run: { network: { mode: allowlist } } }\n"), "If-None-Match", "*")
+	a.save(t, placeOfGroup(red)+"?accept=conflicts", named("red", "1", "force: { run: { network: { mode: agent-mcp } } }\n"), "If-None-Match", "*")
 	_, token := a.person(t)
-	_, between := a.person(t, group)
+	_, between := a.person(t, blue, red)
 	behind := func() {
 		t.Helper()
 		// The one whose documents are in conflict hears of the store first.

@@ -83,6 +83,10 @@ func limits(was, is []policy.Limit) (out []Change) {
 		}
 		switch tighter, looser := narrower(l, before), narrower(before, l); {
 		case tighter && looser:
+			// The first value stands in for a refused one, so another first value is a change.
+			if !sameFirst(before, l) {
+				out = append(out, Change{l.Key(), Allow, Changed})
+			}
 		case tighter:
 			out = append(out, Change{l.Key(), Allow, Stricter})
 		case looser:
@@ -97,6 +101,12 @@ func limits(was, is []policy.Limit) (out []Change) {
 		}
 	}
 	return out
+}
+
+func sameFirst(a, b policy.Limit) bool {
+	one, _ := a.Values()
+	other, _ := b.Values()
+	return len(one) == 0 || len(other) == 0 || one[0].Equal(other[0])
 }
 
 // narrower tells whether b allows everything that a allows. A merge of two limits keeps what both allow, so the narrower

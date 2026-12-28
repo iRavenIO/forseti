@@ -24,8 +24,8 @@ const (
 	// UserUpdated is the message that tells of a changed user.
 	UserUpdated = "odin.heimdall.user.updated"
 
-	// changedFor is how long ChangedByKey stands after the change.
-	changedFor = 24 * time.Hour
+	// ChangedFor is how long ChangedByKey stands after the change.
+	ChangedFor = 24 * time.Hour
 	// tellAgain is when a copy tells what another one took upon itself and has not told. It is longer than the queue takes.
 	tellAgain = time.Minute
 	noteFor   = 10 * time.Second
@@ -117,7 +117,7 @@ func (b *Book) Handle(ctx context.Context, m queue.Message) error {
 	if err != nil || at.After(now) {
 		at = now
 	}
-	ends := at.Add(changedFor)
+	ends := at.Add(ChangedFor)
 	if !ends.After(now) {
 		return nil
 	}

@@ -200,13 +200,18 @@ func Merge(read *parsed.Documents, all []domain.Layer) (bases []policy.Layer, me
 	return bases, merged, nil
 }
 
-// InConflict reads the layers of these groups and tells whether they conflict.
+// InConflict reads the layers of these groups and tells whether they conflict. A conflict that needs a document of a removed
+// group is none: the pass does not look at those either, and would clear at once what is raised for them.
 func InConflict(ctx context.Context, from Reads, read *parsed.Documents, state rq.Stmt, kind string, groups []string) (bool, error) {
 	_, _, all, _, err := from.Layers(ctx, state, kind, groups)
 	if err != nil {
 		return false, err
 	}
-	if _, _, err = Merge(read, all); errs.Is(err, "policy_conflict") {
+	there := slices.DeleteFunc(all, func(l domain.Layer) bool { return l.Gone })
+	if len(there) < 2 {
+		return false, nil
+	}
+	if _, _, err = Merge(read, there); errs.Is(err, "policy_conflict") {
 		return true, nil
 	}
 	return false, err

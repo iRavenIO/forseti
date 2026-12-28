@@ -42,6 +42,12 @@ func TestFrom_NamesTheLayersBehindAValue(t *testing.T) {
 		{[]string{"allow: { run.vm.cpus: { max: 8 } }", "allow: { run.vm.cpus: { max: 4 } }"}, []Origin{{"run.vm.cpus", "allow", []string{"b"}}}},
 		// The limit that holds is made of two.
 		{[]string{"allow: { run.vm.cpus: { max: 8 } }", "", "allow: { run.vm.cpus: { min: 2 } }"}, []Origin{{"run.vm.cpus", "allow", []string{"a", "c"}}}},
+		// A preset that the limit of another layer forbids is left out, and its layer is not behind the value.
+		{[]string{"defaults: { run: { vm: { cpus: 2 } } }", "defaults: { run: { vm: { cpus: 6 } } }", "allow: { run.vm.cpus: { min: 4 } }"},
+			[]Origin{{"run.vm.cpus", "defaults", []string{"b"}}, {"run.vm.cpus", "allow", []string{"c"}}}},
+		{[]string{"defaults: { run: { network: { tlsPassthrough: [a.test, b.test] } } }", "defaults: { run: { network: { tlsPassthrough: [b.test] } } }",
+			"allow: { run.network.tlsPassthrough: [b.test] }"},
+			[]Origin{{"run.network.tlsPassthrough", "defaults", []string{"b"}}, {"run.network.tlsPassthrough", "allow", []string{"c"}}}},
 		// A profile is behind the keys that it sets.
 		{[]string{"force: { run: { profile: strict } }", "force: { run: { network: { mode: open } } }"}, []Origin{
 			{"run.profile", "force", []string{"a"}}, {"run.filesystem.mode", "force", []string{"a"}}, {"run.network.mode", "force", []string{"a"}},

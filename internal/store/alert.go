@@ -31,10 +31,11 @@ func (s *Store) NoteEvent(ctx context.Context, key, message, data string, endsAt
 	return err
 }
 
-// EndEvents lets an alert be cleared when the last message for it is over at a time, in milliseconds.
+// EndEvents lets an alert be cleared when the last message for it is over at a time, in milliseconds. A clear that was not told
+// yet stays: the raise of a later message waits for it.
 func (s *Store) EndEvents(ctx context.Context, key string, now int64) error {
 	_, err := s.DB.Exec(ctx,
-		rq.Stmt{SQL: "DELETE FROM forseti_alert WHERE key = ? AND ends_at <= ? AND about <> " +
+		rq.Stmt{SQL: "DELETE FROM forseti_alert WHERE key = ? AND ends_at <= ? AND step <> 'clear' AND about <> " +
 			"(SELECT about FROM forseti_alert WHERE key = ? ORDER BY ends_at DESC, about DESC LIMIT 1)", Args: []any{key, now, key}},
 		// If one is left that is over, it is the last one.
 		rq.Stmt{SQL: "UPDATE forseti_alert SET step = 'clear' WHERE key = ? AND ends_at <= ? AND step <> 'clear'", Args: []any{key, now}})

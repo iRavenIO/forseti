@@ -180,10 +180,10 @@ func From(layers []policy.Layer, merged *policy.Policy) ([]Origin, error) {
 	}
 	// behind names the layers that say exactly what the merge says, or else every layer that has a say: the value is then
 	// made from several.
-	behind := func(says func(p check.Parts) (has, all bool)) []string {
+	behind := func(says func(i int, p check.Parts) (has, all bool)) []string {
 		var equal, some []string
 		for i, p := range each {
-			has, all := says(p)
+			has, all := says(i, p)
 			if has {
 				some = append(some, layers[i].Source)
 			}
@@ -195,6 +195,15 @@ func From(layers []policy.Layer, merged *policy.Policy) ([]Origin, error) {
 			return equal
 		}
 		return append([]string{}, some...)
+	}
+	// The merge leaves out a preset that is outside the limit of another layer.
+	leftOut := func(i int, s check.Setting) bool {
+		for j, other := range each {
+			if j != i && check.Outside(other.Limits, s) {
+				return true
+			}
+		}
+		return false
 	}
 	out, whole := []Origin{}, check.PartsOf(merged)
 	for _, part := range []struct {
@@ -208,14 +217,15 @@ func From(layers []policy.Layer, merged *policy.Policy) ([]Origin, error) {
 		for _, s := range part.all {
 			// Lists that are joined, or cut to what they share, are made by every layer that has one.
 			joined := s.Row.Order == policy.OrderMore || s.Row.Order == policy.OrderFewer
-			out = append(out, Origin{s.Key, part.name, behind(func(p check.Parts) (bool, bool) {
+			out = append(out, Origin{s.Key, part.name, behind(func(i int, p check.Parts) (bool, bool) {
 				own, has := check.SettingOf(part.of(p), s.Key)
+				has = has && (part.name == check.Force || !leftOut(i, own))
 				return has, has && !joined && own.Value.Equal(s.Value)
 			})})
 		}
 	}
 	for _, l := range whole.Limits {
-		out = append(out, Origin{l.Key(), check.Allow, behind(func(p check.Parts) (bool, bool) {
+		out = append(out, Origin{l.Key(), check.Allow, behind(func(_ int, p check.Parts) (bool, bool) {
 			own, has := check.LimitFor(p.Limits, l.Key())
 			return has, has && check.SameLimit(own, l)
 		})})

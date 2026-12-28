@@ -200,8 +200,9 @@ func (o Own) check() error {
 	return nil
 }
 
-// ReadFunc reads the bytes of a policy document and gives the id and the version that stand in it. For the kind run it is
-// made from policy.Read.
+// ReadFunc reads the bytes of a policy document and gives the id and the version that stand in it. It must be the reader
+// that the merge uses: for the kind run it is made from policy.Read. A search of its own for the id can read another one
+// than the merge does, and a layer could then take away a document of the place.
 type ReadFunc func(document []byte) (id string, version int64, err error)
 
 // checkAtPlace compares the layers with what they hold and with the documents of the place. The merge goes by the id and

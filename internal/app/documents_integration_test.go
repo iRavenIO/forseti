@@ -33,6 +33,8 @@ type api struct {
 	issuer *testkit.Issuer
 	cache  cache.Client
 	base   string
+	// running is the program that answers at base.
+	running *running
 }
 
 func serveDocuments(t *testing.T) *api {
@@ -48,7 +50,7 @@ func serveDocuments(t *testing.T) *api {
 		for r.lines.Scan() {
 		}
 	}()
-	a.base = "http://" + r.public
+	a.base, a.running = "http://"+r.public, r
 	return a
 }
 

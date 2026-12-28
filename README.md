@@ -4,7 +4,7 @@ The policy service of Odin. It will keep the rules for agents: one document for 
 A signed-in person gets the documents that hold for that person, signed.
 The place where the work happens checks the signature and decides by itself.
 Forseti takes no part in a single decision and never sees content.
-**It is being built.** It keeps the documents of the installation and of its groups. The signed answer comes next.
+**It is being built.** It keeps the documents of the installation and of its groups, and publishes what is current. The signed answer comes next.
 
 ## What you need
 
@@ -45,6 +45,25 @@ Only `effective` can open the signing key, `odin-forseti-signing` in the key ser
 | `GET /forseti/.well-known/epochs` | Every statement about a signing key, in order |
 
 Until `effective` has made the first key there is no key and no published record. Both routes then answer `503 policy_not_ready`. That means "not ready yet", never "no policy".
+
+### The published record
+
+`forseti:live:run` in the cache says what is current. It has no lifetime.
+
+```json
+{ "v": 1, "epoch": 3, "seq": 41, "kid": "<the live key>",
+  "installation": { "layers": [ { "id": "acme", "version": 7, "sha384": "<96 hex digits>", "bytes": "<base64>" } ] } }
+```
+
+- A reader that finds no record, or one that it cannot read, must close. An absent record never means "no policy". Only `"installation": null` says that there never was a document of the installation.
+- Every save of a document raises `seq`, a group's too. The group's document itself is not in the record.
+- A save first compares the record with the database. When the cache is away then, nothing is stored and the answer is `503`.
+- A save writes the record before it answers. When that fails the answer is `503`, although the version is stored. Send the same `PUT` again: it answers `200` and writes the record. The same holds when the event below cannot be sent.
+- `documents` writes the record again every 60 seconds, so a cache that was emptied has it back.
+- When the record is above the database, or the database has no epoch although there is a record, the database came back from a backup. Forseti then raises the alert `forseti.store.behind`, and each `PUT` answers `503 policy_behind`.
+- Go code reads the record with `OpenRecord`, see below.
+
+After the record is written, `odin.forseti.document.changed` tells of the save: `{"kind","scope","id","version","sha384","by"}`. It never holds a document. It can come twice.
 
 Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1) and `ODIN_LOG_LEVEL=debug`.
 

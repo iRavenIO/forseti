@@ -19,6 +19,7 @@ import (
 
 	root "github.com/iRavenIO/forseti"
 	"github.com/iRavenIO/forseti/internal/documents"
+	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/effective"
 	"github.com/iRavenIO/forseti/internal/groups"
 	"github.com/iRavenIO/forseti/internal/head"
@@ -49,6 +50,12 @@ const (
 
 	keeping   = "documents"
 	answering = "effective"
+
+	// storeBehind is the alert for a database that holds less than what was published.
+	storeBehind = "forseti.store.behind"
+	// Its causes: the epoch or seq is lower, or there is no epoch.
+	lowerState = "lower"
+	noEpoch    = "no epoch"
 
 	checkEvery = 5 * time.Second
 	drainFor   = 5 * time.Second
@@ -135,6 +142,8 @@ type program struct {
 	files    fs.FS
 	settings *settings.Set
 	keys     effective.Keys
+	reader   atomic.Pointer[keeper.Reader]
+	behind   Standing
 	// headsOpen says that the heads were written, and the signing key made, since this copy started.
 	headsOpen, headsFailed bool
 }
@@ -161,6 +170,7 @@ func (p *program) open() (err error) {
 	p.settings = root.Settings().OpenWith(p.sealer)
 	p.install = install.NewReader(p.cache, clock.System{})
 	p.files = root.Migrations
+	p.behind = Standing{Alerts: Alerts{Queue: p.queue}, Key: storeBehind}
 	return nil
 }
 
@@ -226,12 +236,15 @@ func (p *program) openHeads(ctx context.Context) bool {
 	if p.headsOpen {
 		return true
 	}
-	base := head.Config(p.db, p.cache)
+	base := head.Config(p.store(), p.cache, func(ctx context.Context, behind bool) { p.behind.Set(ctx, lowerState, behind) })
 	var err error
 	if p.service == answering {
 		err = p.keys.Open(ctx, base, p.sealer, p.baseURL, p.tenant)
 	} else {
-		_, err = keeper.OpenReader(ctx, base)
+		var r *keeper.Reader
+		if r, err = keeper.OpenReader(ctx, base); err == nil {
+			p.reader.Store(r)
+		}
 	}
 	if err != nil && !p.headsFailed {
 		why := logx.Word("store")
@@ -245,6 +258,61 @@ func (p *program) openHeads(ctx context.Context) bool {
 	}
 	p.headsOpen, p.headsFailed = err == nil, err != nil
 	return p.headsOpen
+}
+
+// records are the published records of this copy.
+type records struct {
+	*keeper.Reader
+	p *program
+}
+
+// Behind tells whether the database holds less than what was published. The keeper compares the two, and writes the record
+// if it may. A database that has no epoch at all, while there is a record, was lost or is from before the first key. That
+// ends only when there is an epoch and the keeper has compared it: until then an error leaves it as it is.
+func (r records) Behind(ctx context.Context) (bool, error) {
+	for again := false; ; again = true {
+		err := r.WriteHead(ctx, domain.Run)
+		if err == nil || errors.Is(err, keeper.ErrBehind) {
+			r.p.behind.Set(ctx, noEpoch, false)
+			return r.Reader.Behind(), nil
+		}
+		if !errors.Is(err, keeper.ErrNoEpoch) {
+			return false, err
+		}
+		_, published, err := r.p.cache.Get(ctx, head.Key(domain.Run))
+		if err != nil {
+			return false, err
+		}
+		// The first epoch can have begun in between, with its record: the keeper is asked once more.
+		if published && !again {
+			continue
+		}
+		if published {
+			r.p.behind.Set(ctx, noEpoch, true)
+		}
+		return r.p.behind.Holds(noEpoch), nil
+	}
+}
+
+// heads gives the published records.
+func (p *program) heads() (documents.Heads, error) {
+	r := p.reader.Load()
+	if r == nil {
+		return nil, errs.New("policy_not_ready")
+	}
+	return records{r, p}, nil
+}
+
+// pass writes the published records again, and tells of what the queue did not take. Before they are open there is nothing
+// to do: to open them writes them.
+func (p *program) pass(ctx context.Context) error {
+	r := p.reader.Load()
+	if r == nil {
+		return nil
+	}
+	err := r.Pass(ctx)
+	_, unknown := records{r, p}.Behind(ctx)
+	return errors.Join(err, unknown)
 }
 
 // router registers the routes of the service.
@@ -261,6 +329,8 @@ func (p *program) router() *authz.Router {
 			Store:    p.store(),
 			Groups:   groups.Published{Cache: p.cache}.Existing,
 			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
+			Heads:    p.heads,
+			Queue:    p.queue,
 		}
 		service.Routes(rt)
 	}
@@ -326,6 +396,8 @@ func (p *program) serve(ctx context.Context) error {
 
 	if p.service == keeping {
 		p.followGroups(background, &work)
+		again := &documents.Pass{Write: p.pass, Clock: clock.System{}}
+		work.Go(func() { again.Run(background) })
 	}
 
 	check := func() {

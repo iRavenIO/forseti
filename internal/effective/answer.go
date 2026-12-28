@@ -14,6 +14,7 @@ import (
 	"github.com/iRavenIO/aviary/go/policy"
 	"github.com/iRavenIO/forseti/envelope"
 	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/forseti/internal/parsed"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
@@ -40,8 +41,10 @@ type Answers struct {
 	Clock clock.Clock
 	// Hours is how long an answer lives now.
 	Hours func() int64
+	// Conflict is told when a person gets no answer because two documents conflict. again asks whether they still do.
+	Conflict func(ctx context.Context, kind string, again func(ctx context.Context) (bool, error))
 
-	parsed parsed
+	parsed parsed.Documents
 }
 
 // Routes registers the route. It takes no name of another person.
@@ -132,6 +135,11 @@ func (a *Answers) sign(ctx context.Context, kind, person string, groups []string
 			return signedAnswer{}, unsigned(err)
 		}
 		if conflict != nil {
+			if errs.Is(conflict, "policy_conflict") {
+				a.Conflict(ctx, kind, func(ctx context.Context) (bool, error) {
+					return InConflict(ctx, a.Store, &a.parsed, state, kind, groups)
+				})
+			}
 			return signedAnswer{}, conflict
 		}
 		kid, err := signerOf(document)
@@ -154,31 +162,54 @@ func unsigned(err error) error {
 // body makes the body of an answer. No layer is left out: what cannot be read or merged is an error.
 func (a *Answers) body(groups []string, all []domain.Layer) ([]byte, error) {
 	out := envelope.Answer{Groups: groups}
-	var bases, together []policy.Layer
 	for _, l := range all {
-		p, err := a.parsed.read(l)
+		out.Layers = append(out.Layers, envelope.Layer{Source: envelope.GroupSource + l.Scope, ID: l.ID, Version: l.Version, SHA384: l.SHA384,
+			Bytes: l.Bytes, When: l.When})
+	}
+	_, merged, err := Merge(&a.parsed, all)
+	if err != nil {
+		return nil, err
+	}
+	if out.Merged, err = Shown(merged); err != nil {
+		return nil, err
+	}
+	return out.Body()
+}
+
+// Merge merges the layers of a person that have no condition, and gives them with the merge. Documents that cannot hold
+// together are policy_conflict.
+func Merge(read *parsed.Documents, all []domain.Layer) (bases []policy.Layer, merged *policy.Policy, err error) {
+	var together []policy.Layer
+	for _, l := range all {
+		p, err := read.Read(l)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		source := envelope.GroupSource + l.Scope
-		out.Layers = append(out.Layers, envelope.Layer{Source: source, ID: l.ID, Version: l.Version, SHA384: l.SHA384, Bytes: l.Bytes, When: l.When})
-		one := policy.Layer{Source: source, Policy: p}
+		one := policy.Layer{Source: envelope.GroupSource + l.Scope, Policy: p}
 		if together = append(together, one); l.When == nil {
 			bases = append(bases, one)
 		}
 	}
 	// A block may apply at any time. So the documents have to hold together also when every block does.
 	if _, err := policy.MergeLayers(together...); err != nil {
-		return nil, conflicting(err)
+		return nil, nil, conflicting(err)
 	}
-	merged, err := policy.MergeLayers(bases...)
+	if merged, err = policy.MergeLayers(bases...); err != nil {
+		return nil, nil, conflicting(err)
+	}
+	return bases, merged, nil
+}
+
+// InConflict reads the layers of these groups and tells whether they conflict.
+func InConflict(ctx context.Context, from Reads, read *parsed.Documents, state rq.Stmt, kind string, groups []string) (bool, error) {
+	_, _, all, _, err := from.Layers(ctx, state, kind, groups)
 	if err != nil {
-		return nil, conflicting(err)
+		return false, err
 	}
-	if out.Merged, err = shown(merged); err != nil {
-		return nil, err
+	if _, _, err = Merge(read, all); errs.Is(err, "policy_conflict") {
+		return true, nil
 	}
-	return out.Body()
+	return false, err
 }
 
 // conflicting names the key and the two documents of a conflict, and nothing of what they say.
@@ -200,8 +231,8 @@ func conflicting(err error) error {
 	return errs.New("policy_conflict", map[string]any{"key": first.Path.String(), "documents": documents, "more": len(conflict.Conflicts) - 1})
 }
 
-// shown is a merged policy for display. The limits are a list, because two of them can be for one key.
-func shown(p *policy.Policy) ([]byte, error) {
+// Shown is a merged policy for display. The limits are a list, because two of them can be for one key.
+func Shown(p *policy.Policy) ([]byte, error) {
 	type limit struct {
 		Key      string         `json:"key"`
 		Values   []policy.Value `json:"values,omitempty"`

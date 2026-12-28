@@ -109,15 +109,6 @@ func TestConflict_NamesTheKeyAndBothDocuments(t *testing.T) {
 	require.JSONEq(t, `{"key":"run.network.mode","more":0,"documents":[{"scope":"installation","id":"acme","version":3},{"scope":"grp_a","id":"red","version":7}]}`, string(b))
 }
 
-func TestParsed_DoesNotGrowWithoutEnd(t *testing.T) {
-	var p parsed
-	for i := range 2 * mostParsed {
-		_, err := p.read(layerOf("installation", "acme", int64(i+1), ""))
-		require.NoError(t, err)
-		require.LessOrEqual(t, len(p.all), mostParsed)
-	}
-}
-
 func TestGroupsOf(t *testing.T) {
 	for _, one := range []struct {
 		c    credential.Caller

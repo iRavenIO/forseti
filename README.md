@@ -4,7 +4,7 @@ The policy service of Odin. It keeps the rules for agents: one document for the 
 A signed-in person gets the documents that hold for that person, signed.
 The place where the work happens checks the signature and decides by itself.
 Forseti takes no part in a single decision and never sees content.
-**It is being built.** It keeps the documents of the installation and of its groups, publishes what is current, changes its signing key, and gives each person the signed answer.
+**It is being built.** It keeps the documents of the installation and of its groups, says before a save what it changes, publishes what is current, changes its signing key, and gives each person the signed answer.
 
 ## What you need
 
@@ -30,7 +30,7 @@ bin/forseti documents
 
 | First argument | What it does |
 |---|---|
-| `documents` | Checks each policy document whole, saves it and keeps every version. The routes are in [`openapi.yaml`](openapi.yaml) |
+| `documents` | Checks each policy document whole, saves it and keeps every version. Shows what a person gets. The routes are in [`openapi.yaml`](openapi.yaml) |
 | `effective` | Makes the signing key at its first start, publishes its public part, and begins a new epoch when the owner asks. Gives the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack |
 | `migrate` | Makes the tables and the streams of the queue. A second run changes nothing |
 | `version` | Prints the release |
@@ -58,11 +58,58 @@ Until `effective` has made the first key there is no key and no published record
 
 - The layers are the installation's document, then those of the person's groups by the id of the group. The document of a removed group is a layer as long as the credential names the group.
 - **An answer without layers is the only thing that says that Forseti has nothing for this person.** Every error means that nothing may be concluded: keep the answer you hold, or close.
-- `409 policy_conflict`: two documents cannot hold together. Nothing is signed. The answer names the key and both documents.
+- `409 policy_conflict`: two documents cannot hold together. Nothing is signed. The answer names the key and both documents, and the alert `forseti.policy.conflict` is raised.
 - `503 policy_behind`: the database holds less than what was published, or the published record cannot be read.
 - An answer lives for `forseti.effective.hours`. With its `ETag` in `If-None-Match` the route answers `304` in the first half of that time, as long as nothing changed, the setting too.
 - One user may ask 60 times a minute, all credentials together.
 - `merged` is for display. `limits` in it is a list, because one key can have two. The conditions in `blocks` may narrow it further.
+
+### Before and after a save
+
+Send a document to `documents` before you save it. `forseti.documents.read` is enough:
+
+```sh
+curl -X POST "$ODIN_BASE_URL/forseti/v1/documents/run/installation/check" -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/yaml" --data-binary @policy.yaml
+```
+
+It saves nothing, and answers:
+
+| Member | What it says |
+|---|---|
+| `faults`, `warnings` | What is wrong with the document. With a fault there are no conflicts and no changes |
+| `conflicts` | Each key on which the document cannot hold together with a live one, and that one's scope, id and version |
+| `changes` | Each key that differs from the live version: `stricter`, `looser`, `new`, `gone`, or `changed` when neither is known to be stricter |
+
+- **`gone` in `force` or `allow` loosens:** nothing holds the key any more. A key can stand in two parts, so each change names its `part`.
+- A limit is `stricter` when it allows less than before. Patterns are compared as texts, not by what they match.
+- **The check works in pairs.** Three limits that overlap in pairs and have nothing in common together are not found. They show when a person in all three groups asks for the answer.
+- The documents of removed groups do not count.
+
+A save runs the same check. When a document conflicts, it answers `409 policy_conflict` and saves nothing. With `?accept=conflicts` a conflict between the documents of two groups is saved. A person in both groups then gets no answer until one of the documents changes. A conflict with the installation's document is never saved.
+
+`GET /forseti/v1/view/run?user=usr_...` shows what that person gets, and `?groups=grp_a,grp_b` what a person in these groups would get. It needs `forseti.effective.view`, which an admin has. `from` names the layers behind each key. When two of them make a value together, both are named. The view is not signed, and a place must not take it for an answer.
+
+To go back to an older version, save its content again under a higher `version`:
+
+```sh
+D="$ODIN_BASE_URL/forseti/v1/documents/run/installation"
+curl -H "Authorization: Bearer $TOKEN" "$D/versions/7" -o policy.yaml   # then set a version above the live one in the file
+curl -H "Authorization: Bearer $TOKEN" -X POST "$D/check" -H "Content-Type: application/yaml" --data-binary @policy.yaml
+curl -H "Authorization: Bearer $TOKEN" -X PUT "$D" -H 'If-Match: "9"' -H "Content-Type: application/yaml" --data-binary @policy.yaml
+```
+
+`If-Match` names the live version, 9 here.
+
+### Alerts
+
+| Alert | Raised | Cleared |
+|---|---|---|
+| `forseti.policy.conflict` | When a conflict was saved with `?accept=conflicts`, when the answer or the view of a person ends in `policy_conflict`, and when two live documents conflict for another reason | When a document has changed, or a group was removed, and no two live documents conflict |
+| `forseti.store.behind` | When the database holds less than what was published | When it no longer does |
+| `forseti.groups.changed_by_key` | When a key changed the groups of a user. Whoever can do that changes what holds for the user, and touches no document. It names the user and the key | 24 hours after the last such change |
+
+`documents` looks every 60 seconds, so a clear can take a little more than a minute. A conflict of three documents that is still there after another document changed is raised again when a person runs into it. A change by a key that Forseti reads more than a day late raises nothing.
 
 ### The published record
 

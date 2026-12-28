@@ -33,10 +33,10 @@ const theAnswer = "/forseti/v1/effective/run"
 // answers are both services inside the test, on one clock that only the test moves. Nothing makes a pass.
 type answers struct {
 	*api
-	documents *api
-	p         *program
-	now       *testkit.FakeClock
-	admin     string
+	documents  *api
+	p, keeping *program
+	now        *testkit.FakeClock
+	admin      string
 }
 
 func serveAnswers(t *testing.T) *answers {
@@ -54,8 +54,8 @@ func serveAnswers(t *testing.T) *answers {
 		return &api{setup: s, issuer: issuer, cache: p.cache, base: web.URL}, p
 	}
 	e, p := serve(answering)
-	d, _ := serve(keeping)
-	return &answers{api: e, documents: d, p: p, now: now, admin: issuer.Token(t, map[string]any{"role": "admin"})}
+	d, k := serve(keeping)
+	return &answers{api: e, documents: d, p: p, keeping: k, now: now, admin: issuer.Token(t, map[string]any{"role": "admin"})}
 }
 
 func (a *answers) save(t *testing.T, place, document string, header ...string) {
@@ -252,18 +252,18 @@ func TestAnswer_WhoGetsOne(t *testing.T) {
 
 func TestAnswer_AConflictIsNotSigned(t *testing.T) {
 	a := serveAnswers(t)
-	group := ids.New("grp")
-	a.groups(t, group)
-	a.save(t, theDocument, text(3, "force: { run: { network: { mode: allowlist } } }\n"), "If-None-Match", "*")
-	a.save(t, placeOfGroup(group), named("red", "7", "force: { run: { network: { mode: agent-mcp } } }\n"), "If-None-Match", "*")
-	_, token := a.person(t, group)
+	blue, red := "grp_01000000000000000000000000", "grp_02000000000000000000000000"
+	a.groups(t, blue, red)
+	a.save(t, placeOfGroup(blue), named("blue", "3", "force: { run: { network: { mode: allowlist } } }\n"), "If-None-Match", "*")
+	a.save(t, placeOfGroup(red)+"?accept=conflicts", named("red", "7", "force: { run: { network: { mode: agent-mcp } } }\n"), "If-None-Match", "*")
+	_, token := a.person(t, red, blue)
 	details := a.refused(t, a.call(t, "GET", theAnswer, token, ""), 409, "policy_conflict")
 	require.Equal(t, "run.network.mode", details["key"])
-	require.Equal(t, []any{map[string]any{"scope": "installation", "id": "acme", "version": 3.0},
-		map[string]any{"scope": group, "id": "red", "version": 7.0}}, details["documents"])
-	// Somebody who is not in the group is not touched.
-	person, token := a.person(t)
-	_, opened := a.get(t, token, person)
+	require.Equal(t, []any{map[string]any{"scope": blue, "id": "blue", "version": 3.0},
+		map[string]any{"scope": red, "id": "red", "version": 7.0}}, details["documents"])
+	// Somebody who is in one of the groups only is not touched.
+	person, token := a.person(t, blue)
+	_, opened := a.get(t, token, person, blue)
 	require.Len(t, opened.Layers, 1)
 }
 

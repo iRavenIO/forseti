@@ -1,4 +1,5 @@
-package effective
+// Package parsed reads the documents of the store, and remembers what it read.
+package parsed
 
 import (
 	"crypto/sha512"
@@ -13,15 +14,15 @@ import (
 // mostParsed is how many parsed documents are kept.
 const mostParsed = 256
 
-// parsed keeps documents that were read, by the digest of their bytes. So none can go stale.
-type parsed struct {
+// Documents keeps documents that were read, by the digest of their bytes. So none can go stale. The zero value is ready.
+type Documents struct {
 	mu  sync.Mutex
 	all map[string]*policy.Policy
 }
 
-// read gives the policy of a layer. The merge goes by the id and the version inside the bytes, so they have to be those of
+// Read gives the policy of a layer. The merge goes by the id and the version inside the bytes, so they have to be those of
 // the layer.
-func (p *parsed) read(l domain.Layer) (*policy.Policy, error) {
+func (p *Documents) Read(l domain.Layer) (*policy.Policy, error) {
 	sum := sha512.Sum384(l.Bytes)
 	digest := hex.EncodeToString(sum[:])
 	p.mu.Lock()
@@ -30,7 +31,7 @@ func (p *parsed) read(l domain.Layer) (*policy.Policy, error) {
 	if known == nil {
 		var err error
 		if known, err = policy.Read(l.Bytes); err != nil {
-			return nil, fmt.Errorf("effective: the document of %s cannot be read: %w", l.Scope, err)
+			return nil, fmt.Errorf("parsed: the document of %s cannot be read: %w", l.Scope, err)
 		}
 		p.mu.Lock()
 		if p.all == nil || len(p.all) >= mostParsed {
@@ -40,7 +41,7 @@ func (p *parsed) read(l domain.Layer) (*policy.Policy, error) {
 		p.mu.Unlock()
 	}
 	if digest != l.SHA384 || known.ID() != l.ID || known.Version() != l.Version {
-		return nil, fmt.Errorf("effective: the document of %s is not the one that the store names", l.Scope)
+		return nil, fmt.Errorf("parsed: the document of %s is not the one that the store names", l.Scope)
 	}
 	return known, nil
 }

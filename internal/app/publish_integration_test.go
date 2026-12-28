@@ -15,6 +15,7 @@ import (
 
 	"github.com/iRavenIO/aviary/go/policy"
 	"github.com/iRavenIO/forseti/envelope"
+	"github.com/iRavenIO/forseti/internal/alerts"
 	"github.com/iRavenIO/forseti/internal/documents"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
@@ -210,7 +211,7 @@ func TestPublish_AStoreThatIsBehind(t *testing.T) {
 	require.NoError(t, a.running.cmd.Process.Kill())
 	_ = a.running.cmd.Wait()
 	p, told := a.copyOf(t, keeping), a.follow(t)
-	alerts := func() (out []string) {
+	alertsTold := func() (out []string) {
 		for _, m := range told() {
 			if "odin."+m.Type == documents.Changed {
 				continue
@@ -231,7 +232,7 @@ func TestPublish_AStoreThatIsBehind(t *testing.T) {
 	require.NoError(t, p.pass(t.Context()))
 	_, after := a.head(t)
 	require.Equal(t, before, after)
-	require.Equal(t, []string{"forseti.alert.raised"}, alerts())
+	require.Equal(t, []string{"forseti.alert.raised"}, alertsTold())
 	heads, err := p.heads()
 	require.NoError(t, err)
 	behind, err := heads.Behind(t.Context())
@@ -241,12 +242,12 @@ func TestPublish_AStoreThatIsBehind(t *testing.T) {
 	// A queue that was away is told at the next pass.
 	late, away := a.copyOf(t, keeping), testkit.Queue(a.stack.Tenant, testkit.Clock(time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)))
 	away.SetDown(true)
-	late.behind = Standing{Alerts: Alerts{Queue: away}, Key: storeBehind}
+	late.behind = alerts.Standing{Alerts: alerts.Alerts{Queue: away}, Key: storeBehind}
 	late.behind.Set(t.Context(), lowerState, true)
 	away.SetDown(false)
 	require.NoError(t, late.pass(t.Context()))
 	require.Len(t, away.Sent("odin.forseti.alert.raised"), 1)
-	require.Equal(t, []string{"forseti.alert.raised"}, alerts())
+	require.Equal(t, []string{"forseti.alert.raised"}, alertsTold())
 
 	// A copy that sees it at its start is ready, and takes no document.
 	r := start(t, a.program, keeping, append(a.as(keeping), "ODIN_BASE_URL="+a.issuer.Base))
@@ -256,13 +257,13 @@ func TestPublish_AStoreThatIsBehind(t *testing.T) {
 	require.Equal(t, 200, other.call(t, "GET", theDocument, admin, "").status)
 	r.stop(t)
 	require.Len(t, a.read(t, everyVersion), 1)
-	require.Equal(t, []string{"forseti.alert.raised"}, alerts())
+	require.Equal(t, []string{"forseti.alert.raised"}, alertsTold())
 
 	_, err = a.db.Exec(t.Context(), rq.Stmt{SQL: "UPDATE forseti_state SET seq = 99"})
 	require.NoError(t, err)
 	require.NoError(t, p.pass(t.Context()))
 	require.NoError(t, p.pass(t.Context()))
-	require.Equal(t, []string{"forseti.alert.cleared"}, alerts())
+	require.Equal(t, []string{"forseti.alert.cleared"}, alertsTold())
 	behind, err = heads.Behind(t.Context())
 	require.NoError(t, err)
 	require.False(t, behind)

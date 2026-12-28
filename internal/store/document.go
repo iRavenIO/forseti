@@ -52,6 +52,27 @@ func (s *Store) Live(ctx context.Context, kind string) ([]domain.Version, error)
 	return s.versions(ctx, false, rq.Stmt{SQL: described + live + " AND d.kind = ? ORDER BY d.scope", Args: []any{s.Tenant, kind}})
 }
 
+// stateOf counts the versions of a kind and its documents that are gone. Neither ever becomes less, so the same number means
+// that no document was saved and no group was removed.
+const stateOf = "(SELECT COUNT(*) FROM forseti_version WHERE kind = ?) + (SELECT COUNT(*) FROM forseti_document WHERE kind = ? AND gone = 1)"
+
+// State is a number that changes with each save and each removed group.
+func (s *Store) State(ctx context.Context, kind string) (int64, error) {
+	var state int64
+	err := s.DB.QueryOne(ctx, rq.Weak, rq.Stmt{SQL: "SELECT " + stateOf, Args: []any{kind, kind}}, &state)
+	return state, err
+}
+
+// LiveBytes are the live versions of a kind with their bytes, and a state that is not later than they are.
+func (s *Store) LiveBytes(ctx context.Context, kind string) ([]domain.Version, int64, error) {
+	state, err := s.State(ctx, kind)
+	if err != nil {
+		return nil, 0, err
+	}
+	all, err := s.versions(ctx, true, rq.Stmt{SQL: described + "v.bytes, " + live + " AND d.kind = ? ORDER BY d.scope", Args: []any{s.Tenant, kind}})
+	return all, state, err
+}
+
 // LiveOf is the live version of one document, and whether there is a document.
 func (s *Store) LiveOf(ctx context.Context, kind, scope string) (domain.Version, bool, error) {
 	return s.one(ctx, rq.Stmt{SQL: described + "v.bytes, " + live + " AND d.kind = ? AND d.scope = ?", Args: []any{s.Tenant, kind, scope}})
@@ -117,10 +138,11 @@ const (
 )
 
 // Save keeps a version, makes it live and runs bump, all of it or nothing. read is the live version that the writer named,
-// 0 for none. It answers false, and changes nothing, when another version is live, the new one is not above all others, the
-// scope is gone or another scope has the id. That is also the answer when the store took the same save before, so the
+// 0 for none, and state the one in which the save was checked against the other documents. It answers false, and changes nothing,
+// when the state is another one, another version is live, the new one is not above all others, the scope is gone or another
+// scope has the id. That is also the answer when the store took the same save before, so the
 // caller then looks at what is live.
-func (s *Store) Save(ctx context.Context, v domain.Version, read int64, bump rq.Stmt) (bool, error) {
+func (s *Store) Save(ctx context.Context, v domain.Version, read, state int64, bump rq.Stmt) (bool, error) {
 	warnings, err := json.Marshal(v.Warnings)
 	if err != nil {
 		return false, err
@@ -129,10 +151,10 @@ func (s *Store) Save(ctx context.Context, v domain.Version, read int64, bump rq.
 	_, err = s.DB.Exec(ctx,
 		// Without a version, when a condition does not hold, the table refuses the row, and so the whole request.
 		rq.Stmt{SQL: "INSERT INTO forseti_version (tenant_id, kind, scope, version, doc_id, sha384, size, bytes, warnings, actor, at) " +
-			"VALUES (?, ?, ?, (SELECT CASE WHEN " + liveOf + " = ? AND ? > " + highestOf +
+			"VALUES (?, ?, ?, (SELECT CASE WHEN " + stateOf + " = ? AND " + liveOf + " = ? AND ? > " + highestOf +
 			" AND NOT EXISTS (SELECT 1 FROM forseti_document WHERE kind = ? AND (scope = ? AND gone = 1 OR scope <> ? AND doc_id = ?)) THEN ? END), " +
 			"?, ?, ?, ?, ?, ?, ?)",
-			Args: []any{s.Tenant, k, c, k, c, read, v.Version, k, c, k, c, k, c, c, v.ID, v.Version,
+			Args: []any{s.Tenant, k, c, k, k, state, k, c, read, v.Version, k, c, k, c, k, c, c, v.ID, v.Version,
 				v.ID, v.SHA384, int64(len(v.Bytes)), v.Bytes, string(warnings), v.Actor, s.Clock.Now().UnixMilli()}},
 		rq.Stmt{SQL: "INSERT INTO forseti_document (tenant_id, kind, scope, doc_id, live_version) VALUES (?, ?, ?, ?, ?) " +
 			"ON CONFLICT (kind, scope) DO UPDATE SET doc_id = excluded.doc_id, live_version = excluded.live_version",

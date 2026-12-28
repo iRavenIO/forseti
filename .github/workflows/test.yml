@@ -47,6 +47,11 @@ jobs:
           git clone -q https://github.com/iRavenIO/odin ../odin
           git -C ../odin checkout -q "${version##*-}"
           ../odin/dev/up.sh
+      # The groups of the tests are made in the program heimdall.
+      - name: Fetch heimdall
+        run: |
+          git clone -q https://github.com/iRavenIO/heimdall ../heimdall
+          git -C ../heimdall checkout -q df7acdb2a807f92112eba93e3153e5a24ee6b1ed
       # A test that finds no stack is skipped. Here the stack is there, so a skipped test is a failure.
       - name: make itest
         shell: bash

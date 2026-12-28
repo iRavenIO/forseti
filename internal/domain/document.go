@@ -1,0 +1,32 @@
+// Package domain holds what the parts of Forseti tell each other, and the errors that only Forseti answers.
+package domain
+
+import "github.com/iRavenIO/odin/pkg/errs"
+
+func init() {
+	errs.Register("kind_unknown", 404, "There is no such kind of policy.")
+	errs.Register("scope_unknown", 404, "There is no such scope.")
+	errs.Register("document_unknown", 404, "There is no such document, or it has no such version.")
+	errs.Register("policy_invalid", 422, "The policy has a fault. Nothing was saved.")
+	errs.Register("version_not_higher", 409, "The version in the document must be above every version before it.")
+	errs.Register("version_required", 428, "The header If-Match must name the version that was read, or If-None-Match must be * for the first save.")
+	errs.Register("document_too_large", 413, "The document is larger than the installation allows.")
+}
+
+// Installation is the scope of the document that holds for everybody.
+const Installation = "installation"
+
+// Fault is one thing that is wrong in a document, or a warning. Line is 0 when it stands on no line.
+type Fault struct {
+	Key    string `json:"key"`
+	Line   int    `json:"line"`
+	Reason string `json:"reason"`
+}
+
+// Version is one version of the document of a kind and a scope. ID and Version stand inside Bytes.
+type Version struct {
+	Kind, Scope, ID, SHA384, Actor string
+	Version, Size, At              int64
+	Warnings                       []Fault
+	Bytes                          []byte
+}

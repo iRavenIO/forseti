@@ -4,7 +4,7 @@ The policy service of Odin. It will keep the rules for agents: one document for 
 A signed-in person gets the documents that hold for that person, signed.
 The place where the work happens checks the signature and decides by itself.
 Forseti takes no part in a single decision and never sees content.
-**It is being built. It keeps no documents yet:** the program starts, makes its first table and declares its settings.
+**It is being built.** It keeps the document of the installation. Documents of groups and the signed answer come next.
 
 ## What you need
 
@@ -30,7 +30,7 @@ bin/forseti documents
 
 | First argument | What it does |
 |---|---|
-| `documents` | Will keep the documents. No route yet |
+| `documents` | Checks each policy document whole, saves it and keeps every version. The routes are in [`openapi.yaml`](openapi.yaml) |
 | `effective` | Will give the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack. No route yet |
 | `migrate` | Makes the tables and the streams of the queue. A second run changes nothing |
 | `version` | Prints the release |

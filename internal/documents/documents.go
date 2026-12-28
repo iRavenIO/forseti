@@ -1,0 +1,269 @@
+// Package documents keeps the policy documents: it checks each one whole before it is saved, and keeps every version.
+package documents
+
+import (
+	"context"
+	"crypto/sha512"
+	"encoding/base64"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/odin/pkg/authz"
+	"github.com/iRavenIO/odin/pkg/credential"
+	"github.com/iRavenIO/odin/pkg/errs"
+	"github.com/iRavenIO/odin/pkg/httpx"
+)
+
+const (
+	mediaType = "application/yaml"
+	timeForm  = "2006-01-02T15:04:05.000Z"
+	// finishSave is how long a save goes on after its caller has gone.
+	finishSave = 30 * time.Second
+)
+
+// Keeper is what the package needs of the store.
+type Keeper interface {
+	Live(ctx context.Context, kind string) ([]domain.Version, error)
+	LiveOf(ctx context.Context, kind, scope string) (domain.Version, bool, error)
+	Versions(ctx context.Context, kind, scope string) ([]domain.Version, error)
+	VersionOf(ctx context.Context, kind, scope string, version int64) (domain.Version, bool, error)
+	Highest(ctx context.Context, kind, scope string) (int64, error)
+	Save(ctx context.Context, v domain.Version, read int64) (bool, error)
+}
+
+// Service answers the routes of the documents.
+type Service struct {
+	Store Keeper
+	// MaxBytes is the most bytes a document may have now.
+	MaxBytes func() int64
+}
+
+// Routes registers the routes. There is none that removes a document or a version.
+func (s *Service) Routes(rt *authz.Router) {
+	read, write := authz.Rule{Permission: "forseti.documents.read"}, authz.Rule{Permission: "forseti.documents.write"}
+	rt.Handle("GET /forseti/v1/kinds", s.listKinds, read)
+	rt.Handle("GET /forseti/v1/kinds/{kind}", s.showKind, read)
+	rt.Handle("GET /forseti/v1/documents/{kind}", s.list, read)
+	rt.Handle("GET /forseti/v1/documents/{kind}/{scope}", s.show, read)
+	rt.Handle("GET /forseti/v1/documents/{kind}/{scope}/versions", s.listVersions, read)
+	rt.Handle("GET /forseti/v1/documents/{kind}/{scope}/versions/{version}", s.showVersion, read)
+	rt.Handle("PUT /forseti/v1/documents/{kind}/{scope}", s.put, write)
+}
+
+func (s *Service) listKinds(w http.ResponseWriter, _ *http.Request) error {
+	return httpx.JSON(w, http.StatusOK, map[string]any{"kinds": kinds})
+}
+
+func (s *Service) showKind(w http.ResponseWriter, r *http.Request) error {
+	if _, err := kindOf(r); err != nil {
+		return err
+	}
+	return httpx.JSON(w, http.StatusOK, map[string]any{"keys": keyTable()})
+}
+
+func kindOf(r *http.Request) (string, error) {
+	name := r.PathValue("kind")
+	if !slices.ContainsFunc(kinds, func(k Kind) bool { return k.Name == name }) {
+		return "", errs.New("kind_unknown")
+	}
+	return name, nil
+}
+
+func placeOf(r *http.Request) (kind, scope string, err error) {
+	if kind, err = kindOf(r); err != nil {
+		return "", "", err
+	}
+	if scope = r.PathValue("scope"); scope != domain.Installation {
+		return "", "", errs.New("scope_unknown")
+	}
+	return kind, scope, nil
+}
+
+// description is a version as the lists show it.
+type description struct {
+	Scope    string         `json:"scope"`
+	ID       string         `json:"id"`
+	Version  int64          `json:"version"`
+	SHA384   string         `json:"sha384"`
+	Size     int64          `json:"size"`
+	Warnings []domain.Fault `json:"warnings"`
+	Actor    string         `json:"actor"`
+	At       string         `json:"at"`
+}
+
+func describe(all []domain.Version) []description {
+	out := []description{}
+	for _, v := range all {
+		out = append(out, description{Scope: v.Scope, ID: v.ID, Version: v.Version, SHA384: v.SHA384, Size: v.Size, Warnings: v.Warnings,
+			Actor: v.Actor, At: time.UnixMilli(v.At).UTC().Format(timeForm)})
+	}
+	return out
+}
+
+func (s *Service) list(w http.ResponseWriter, r *http.Request) error {
+	kind, err := kindOf(r)
+	if err != nil {
+		return err
+	}
+	all, err := s.Store.Live(r.Context(), kind)
+	if err != nil {
+		return err
+	}
+	return httpx.JSON(w, http.StatusOK, map[string]any{"documents": describe(all)})
+}
+
+func (s *Service) listVersions(w http.ResponseWriter, r *http.Request) error {
+	kind, scope, err := placeOf(r)
+	if err != nil {
+		return err
+	}
+	all, err := s.Store.Versions(r.Context(), kind, scope)
+	if err != nil {
+		return err
+	}
+	if len(all) == 0 {
+		return errs.New("document_unknown")
+	}
+	return httpx.JSON(w, http.StatusOK, map[string]any{"versions": describe(all)})
+}
+
+func (s *Service) show(w http.ResponseWriter, r *http.Request) error {
+	kind, scope, err := placeOf(r)
+	if err != nil {
+		return err
+	}
+	v, found, err := s.Store.LiveOf(r.Context(), kind, scope)
+	return s.content(w, r, v, found, err)
+}
+
+func (s *Service) showVersion(w http.ResponseWriter, r *http.Request) error {
+	kind, scope, err := placeOf(r)
+	if err != nil {
+		return err
+	}
+	n, err := strconv.ParseInt(r.PathValue("version"), 10, 64)
+	if err != nil || strconv.FormatInt(n, 10) != r.PathValue("version") {
+		return errs.New("document_unknown")
+	}
+	v, found, err := s.Store.VersionOf(r.Context(), kind, scope, n)
+	return s.content(w, r, v, found, err)
+}
+
+func etag(version int64) string { return `"` + strconv.FormatInt(version, 10) + `"` }
+
+// content answers the bytes exactly as they came. They are somebody's own and stand on the address of the
+// installation, so a browser must never show them as a page.
+func (s *Service) content(w http.ResponseWriter, r *http.Request, v domain.Version, found bool, err error) error {
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errs.New("document_unknown")
+	}
+	h := w.Header()
+	h.Set("Cache-Control", "private, no-cache")
+	h.Set("ETag", etag(v.Version))
+	for one := range strings.SplitSeq(r.Header.Get("If-None-Match"), ",") {
+		if strings.TrimPrefix(strings.TrimSpace(one), "W/") == etag(v.Version) {
+			w.WriteHeader(http.StatusNotModified)
+			return nil
+		}
+	}
+	sum := sha512.Sum384(v.Bytes)
+	h.Set("Repr-Digest", "sha-384=:"+base64.StdEncoding.EncodeToString(sum[:])+":")
+	h.Set("Content-Type", mediaType)
+	h.Set("Content-Length", strconv.Itoa(len(v.Bytes)))
+	h.Set("Content-Disposition", "attachment")
+	h.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	h.Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(v.Bytes)
+	return nil
+}
+
+// named gives the live version that the writer says it read, 0 for a first save.
+func named(h http.Header) (int64, error) {
+	match, none := h.Values("If-Match"), h.Values("If-None-Match")
+	switch {
+	case len(match) == 0 && len(none) == 1 && strings.TrimSpace(none[0]) == "*":
+		return 0, nil
+	case len(match) == 1 && len(none) == 0:
+		text := strings.TrimPrefix(strings.TrimSpace(match[0]), "W/")
+		if v, err := strconv.ParseInt(strings.Trim(text, `"`), 10, 64); err == nil && v > 0 && etag(v) == text {
+			return v, nil
+		}
+	}
+	return 0, errs.New("version_required")
+}
+
+func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
+	c := credential.From(r.Context())
+	if c.Kind != credential.User || c.User == "" {
+		// A change has a person as its actor. No key writes a document, whatever its scopes are.
+		return errs.New("forbidden")
+	}
+	kind, scope, err := placeOf(r)
+	if err != nil {
+		return err
+	}
+	from, err := named(r.Header)
+	if err != nil {
+		return err
+	}
+	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != mediaType {
+		return httpx.Invalid("Content-Type")
+	}
+	most := s.MaxBytes()
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, most))
+	var large *http.MaxBytesError
+	if errors.As(err, &large) {
+		return errs.New("document_too_large", map[string]any{"max_bytes": most})
+	}
+	if err != nil {
+		return httpx.Invalid("body")
+	}
+	v, err := read(b)
+	if err != nil {
+		return err
+	}
+	v.Kind, v.Scope, v.Actor = kind, scope, c.User
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), finishSave)
+	defer cancel()
+	now, err := s.save(ctx, v, from)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("ETag", etag(now.Version))
+	return httpx.JSON(w, http.StatusOK, map[string]any{"kind": now.Kind, "scope": now.Scope, "id": now.ID, "version": now.Version,
+		"sha384": now.SHA384, "warnings": now.Warnings})
+}
+
+// save makes v live and answers with what is live then. A save whose bytes are live already writes nothing.
+func (s *Service) save(ctx context.Context, v domain.Version, from int64) (domain.Version, error) {
+	done, err := s.Store.Save(ctx, v, from)
+	if err != nil || done {
+		return v, err
+	}
+	live, _, err := s.Store.LiveOf(ctx, v.Kind, v.Scope)
+	if err != nil {
+		return v, err
+	}
+	if live.SHA384 == v.SHA384 {
+		return live, nil
+	}
+	if live.Version != from {
+		return v, errs.New("version_conflict", map[string]any{"version": live.Version})
+	}
+	highest, err := s.Store.Highest(ctx, v.Kind, v.Scope)
+	if err != nil {
+		return v, err
+	}
+	return v, errs.New("version_not_higher", map[string]any{"version": v.Version, "highest": highest})
+}

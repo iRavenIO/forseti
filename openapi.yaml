@@ -4,5 +4,201 @@ info:
   version: "0.0.0"
   license:
     name: Apache-2.0
-# There is no route yet beyond the health of a service, which is on its internal port.
-paths: {}
+paths:
+  /forseti/v1/kinds:
+    get:
+      summary: The kinds of policy (forseti.documents.read).
+      responses:
+        "200":
+          description: the kinds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Kinds" }
+        "default": { $ref: "#/components/responses/Error" }
+  /forseti/v1/kinds/{kind}:
+    parameters: [{ $ref: "#/components/parameters/Kind" }]
+    get:
+      summary: The key table of one kind (forseti.documents.read).
+      responses:
+        "200":
+          description: the keys
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Keys" }
+        "default": { $ref: "#/components/responses/Error" }
+  /forseti/v1/documents/{kind}:
+    parameters: [{ $ref: "#/components/parameters/Kind" }]
+    get:
+      summary: The scopes that have a document, each with its live version (forseti.documents.read).
+      responses:
+        "200":
+          description: the live versions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [documents]
+                properties:
+                  documents: { type: array, items: { $ref: "#/components/schemas/Version" } }
+        "default": { $ref: "#/components/responses/Error" }
+  /forseti/v1/documents/{kind}/{scope}:
+    parameters: [{ $ref: "#/components/parameters/Kind" }, { $ref: "#/components/parameters/Scope" }]
+    get:
+      summary: The live document, byte for byte (forseti.documents.read).
+      responses:
+        "200": { $ref: "#/components/responses/Document" }
+        "304": { description: the version that If-None-Match names is live }
+        "default": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Saves a document and makes it live (forseti.documents.write, a signed-in person only).
+      description: |
+        The document is checked whole before it is saved: `policy_invalid` has in `details` the `step` that found the faults,
+        `faults` (each with key, line and what is allowed) and `more`, the count of faults that are left out because the list
+        is bounded at 32 KiB. The list of warnings has the same bound, and its last entry then says how many are left out.
+        The version inside the document must be above every version before it, else `version_not_higher`. A document that is
+        live already is answered with 200 and writes nothing. No route removes a document: rules are withdrawn by saving a
+        higher version that names no key.
+      parameters:
+        - { name: If-Match, in: header, schema: { type: string }, description: "the live version that was read, as in ETag. Without it `version_required`; another live version is `version_conflict`" }
+        - { name: If-None-Match, in: header, schema: { type: string, enum: ["*"] }, description: "`*` in place of If-Match, for the first save" }
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: { type: string, description: "at most `forseti.documents.max_kib`, else `document_too_large`" }
+      responses:
+        "200":
+          description: what is live now
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Saved" }
+        "default": { $ref: "#/components/responses/Error" }
+  /forseti/v1/documents/{kind}/{scope}/versions:
+    parameters: [{ $ref: "#/components/parameters/Kind" }, { $ref: "#/components/parameters/Scope" }]
+    get:
+      summary: Every version of a document, the newest first (forseti.documents.read).
+      responses:
+        "200":
+          description: the versions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [versions]
+                properties:
+                  versions: { type: array, items: { $ref: "#/components/schemas/Version" } }
+        "default": { $ref: "#/components/responses/Error" }
+  /forseti/v1/documents/{kind}/{scope}/versions/{version}:
+    parameters:
+      - { $ref: "#/components/parameters/Kind" }
+      - { $ref: "#/components/parameters/Scope" }
+      - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      summary: One version of a document, byte for byte (forseti.documents.read).
+      responses:
+        "200": { $ref: "#/components/responses/Document" }
+        "304": { description: If-None-Match names this version }
+        "default": { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    Kind: { name: kind, in: path, required: true, schema: { type: string }, description: "`run`; another is `kind_unknown`" }
+    Scope: { name: scope, in: path, required: true, schema: { type: string }, description: "`installation`; another is `scope_unknown`" }
+  headers:
+    ETag: { schema: { type: string }, description: the version in quotes }
+    Repr-Digest: { schema: { type: string }, description: "the SHA-384 of the bytes, as RFC 9530 writes it" }
+  responses:
+    Document:
+      description: the bytes as they were saved
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+        Repr-Digest: { $ref: "#/components/headers/Repr-Digest" }
+      content:
+        application/yaml:
+          schema: { type: string }
+    Error:
+      description: an error in the common form
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  request_id: { type: string }
+                  details: { type: object }
+  schemas:
+    Kinds:
+      type: object
+      additionalProperties: false
+      required: [kinds]
+      properties:
+        kinds:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, document]
+            properties:
+              name: { type: string }
+              document: { type: string, description: "the member `kind` of a document of this kind" }
+    Keys:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys: { type: array, items: { $ref: "#/components/schemas/Key" } }
+    Key:
+      type: object
+      additionalProperties: false
+      required: [key, class, levels]
+      properties:
+        key: { type: string }
+        class: { type: string, enum: [policy, preference] }
+        levels: { type: string }
+        merge: { type: string }
+        number: { type: boolean }
+        applies: { type: string }
+        part: { type: string }
+        order: { description: "the word of the order, or its chains, each from the strictest value to the most open one" }
+        order_why: { type: string }
+    Fault:
+      type: object
+      additionalProperties: false
+      required: [key, line, reason]
+      properties:
+        key: { type: string }
+        line: { type: integer, minimum: 0, description: 0 when it stands on no line }
+        reason: { type: string }
+    Version:
+      type: object
+      additionalProperties: false
+      required: [scope, id, version, sha384, size, warnings, actor, at]
+      properties:
+        scope: { type: string }
+        id: { type: string }
+        version: { type: integer, minimum: 1 }
+        sha384: { type: string }
+        size: { type: integer }
+        warnings: { type: array, items: { $ref: "#/components/schemas/Fault" } }
+        actor: { type: string }
+        at: { type: string, format: date-time }
+    Saved:
+      type: object
+      additionalProperties: false
+      required: [kind, scope, id, version, sha384, warnings]
+      properties:
+        kind: { type: string }
+        scope: { type: string }
+        id: { type: string }
+        version: { type: integer, minimum: 1 }
+        sha384: { type: string }
+        warnings: { type: array, items: { $ref: "#/components/schemas/Fault" } }

@@ -1198,31 +1198,6 @@
       ]
     },
     {
-      "name": "a fact of two answers",
-      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
-      "place": "cluster",
-      "facts": [
-        {
-          "source": "forge",
-          "name": "repo.labels",
-          "value": [
-            "x"
-          ]
-        },
-        {
-          "source": "forge",
-          "name": "repo.labels",
-          "value": [
-            "y"
-          ]
-        }
-      ],
-      "is": "unknown",
-      "unknown": [
-        "repo.labels"
-      ]
-    },
-    {
       "name": "a fact of another type",
       "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
       "place": "cluster",
@@ -1284,6 +1259,31 @@
           "name": "repo.labels",
           "value": [
             "x"
+          ]
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.labels"
+      ]
+    },
+    {
+      "name": "a fact of two answers",
+      "when": "{\"all\":[{\"fact\":\"repo.labels\",\"has\":\"test\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "x"
+          ]
+        },
+        {
+          "source": "forge",
+          "name": "repo.labels",
+          "value": [
+            "y"
           ]
         }
       ],
@@ -2262,6 +2262,22 @@
           "source": "gateway",
           "name": "repo.host",
           "value": "127.0.0.0x1"
+        }
+      ],
+      "is": "unknown",
+      "unknown": [
+        "repo.host"
+      ]
+    },
+    {
+      "name": "another form of a remote: \"127.0.0.0X1\"",
+      "when": "{\"all\":[{\"fact\":\"repo.host\",\"is\":\"other\"}]}",
+      "place": "cluster",
+      "facts": [
+        {
+          "source": "gateway",
+          "name": "repo.host",
+          "value": "127.0.0.0X1"
         }
       ],
       "is": "unknown",

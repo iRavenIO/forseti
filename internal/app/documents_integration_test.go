@@ -15,9 +15,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/iRavenIO/forseti/internal/documents"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
 	"github.com/iRavenIO/odin/pkg/ids"
@@ -324,4 +326,55 @@ func TestDocuments_OfTwoWritersOneWins(t *testing.T) {
 	}
 	live, versions := a.read(t, "SELECT CAST(live_version AS TEXT) FROM forseti_document"), a.read(t, "SELECT CAST(version AS TEXT) FROM forseti_version ORDER BY version")
 	require.Equal(t, live[0], slices.Max(versions))
+}
+
+func TestDocuments_AJumpIsConfirmed(t *testing.T) {
+	a := serveDocuments(t)
+	admin := a.token(t, "admin")
+	told := a.follow(t)
+	save := func(query string, version int, header ...string) answer {
+		return a.call(t, "PUT", theDocument+query, admin, text(version, ""), header...)
+	}
+	const farAbove = 90071992547409
+	require.Equal(t, 200, save("", 7, "If-None-Match", "*").status)
+	kept := a.read(t, everyVersion)
+	for _, version := range []int{1_000_008, farAbove} {
+		for _, query := range []string{"", "?accept=conflicts"} {
+			details := a.refused(t, save(query, version, "If-Match", `"7"`), 409, "version_jump")
+			require.EqualValues(t, 7, details["highest"])
+			require.EqualValues(t, version, details["version"])
+		}
+	}
+	a.refused(t, save("?accept=version_jump,all", 1_000_008, "If-Match", `"7"`), 400, "invalid_request")
+	// The other refusals come first.
+	a.refused(t, save("", farAbove, "If-Match", `"6"`), 409, "version_conflict")
+	a.refused(t, save("", farAbove), 428, "version_required")
+	require.Equal(t, kept, a.read(t, everyVersion))
+
+	require.Equal(t, 200, save("?accept=version_jump", 1_000_007, "If-Match", `"7"`).status)
+	for range 2 { // the second is the same save sent again
+		require.Equal(t, 200, save("?accept=conflicts,version_jump", 2_000_008, "If-Match", `"1000007"`).status)
+	}
+	require.Len(t, a.read(t, everyVersion), len(kept)+2)
+
+	accepted := map[float64]any{}
+	require.Eventually(t, func() bool {
+		clear(accepted)
+		for _, m := range told() {
+			if "odin."+m.Type == documents.Changed {
+				var d map[string]any
+				require.NoError(t, json.Unmarshal(m.Data, &d))
+				accepted[d["version"].(float64)] = d["accepted"]
+			}
+		}
+		return len(accepted) == 3
+	}, 10*time.Second, 50*time.Millisecond)
+	require.Equal(t, map[float64]any{7: nil, 1_000_007: nil, 2_000_008: []any{"version_jump"}}, accepted)
+}
+
+func TestDocuments_VersionsMadeFromADate(t *testing.T) {
+	a := serveDocuments(t)
+	admin := a.token(t, "admin")
+	require.Equal(t, 200, a.call(t, "PUT", theDocument, admin, text(20261228, ""), "If-None-Match", "*").status)
+	require.Equal(t, 200, a.call(t, "PUT", theDocument, admin, text(20270101, ""), "If-Match", `"20261228"`).status)
 }

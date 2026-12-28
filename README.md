@@ -88,6 +88,8 @@ It saves nothing, and answers:
 
 A save runs the same check. When a document conflicts, it answers `409 policy_conflict` and saves nothing. With `?accept=conflicts` a conflict between the documents of two groups is saved. A person in both groups then gets no answer until one of the documents changes. A conflict with the installation's document is never saved.
 
+**A version only rises, and no route removes one.** So a mistyped number would use up all those below it for good. A save whose version is more than 1,000,000 above the highest one is refused with `409 version_jump`; `?accept=version_jump` confirms it. The first version can be any number, so versions made from a date work. Both words go together: `?accept=conflicts,version_jump`.
+
 `GET /forseti/v1/view/run?user=usr_...` shows what that person gets, and `?groups=grp_a,grp_b` what a person in these groups would get. It needs `forseti.effective.view`, which an admin has. `from` names the layers behind each key. When two of them make a value together, both are named. The view is not signed, and a place must not take it for an answer.
 
 To go back to an older version, save its content again under a higher `version`:
@@ -128,7 +130,7 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "$D" -H 'If-Match: "9"' -H "Conten
 - When the record is above the database, or the database has no epoch although there is a record, the database came back from a backup. Forseti then raises the alert `forseti.store.behind`, and each `PUT` answers `503 policy_behind`. See [After a restore](#after-a-restore).
 - Go code reads the record with `OpenRecord`, see below.
 
-After the record is written, `odin.forseti.document.changed` tells of the save: `{"kind","scope","id","version","sha384","by"}`. It never holds a document. It can come twice.
+After the record is written, `odin.forseti.document.changed` tells of the save: `{"kind","scope","id","version","sha384","by"}`. When the writer had to confirm something, `accepted` names it: `conflicts`, `version_jump`. It never holds a document. It can come twice.
 
 ### A new signing key
 

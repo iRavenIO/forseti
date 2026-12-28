@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/groups"
 	"github.com/iRavenIO/forseti/internal/parsed"
@@ -40,6 +41,7 @@ type Keeper interface {
 	Versions(ctx context.Context, kind, scope string) ([]domain.Version, error)
 	VersionOf(ctx context.Context, kind, scope string, version int64) (domain.Version, bool, error)
 	Highest(ctx context.Context, kind, scope string) (int64, error)
+	HighestBelow(ctx context.Context, kind, scope string, version int64) (int64, error)
 	Holder(ctx context.Context, kind, id string) (string, error)
 	Save(ctx context.Context, v domain.Version, read, state int64, bump rq.Stmt) (bool, error)
 	State(ctx context.Context, kind string) (int64, error)
@@ -339,55 +341,99 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 const tries = 5
 
 // save makes v live and answers with what is live then. A save whose bytes are live already writes nothing. Any other is
-// checked against the live documents, and is stored only if they are still the same.
-func (s *Service) save(ctx context.Context, v domain.Version, from int64, accept bool, bump rq.Stmt) (domain.Version, error) {
+// checked against the live documents, and is stored only if they are still the same. used are the words of accept that were
+// needed.
+func (s *Service) save(ctx context.Context, v domain.Version, from int64, accept []string, bump rq.Stmt) (now domain.Version, used []string, err error) {
 	for range tries {
 		all, parsed, state, err := s.live(ctx, v.Kind, v.Scope)
 		if err != nil {
-			return v, err
+			return v, nil, err
 		}
 		if i := slices.IndexFunc(all, func(l domain.Version) bool { return l.Scope == v.Scope }); i >= 0 {
 			if done, err := standing(v, all[i], from); done || err != nil {
-				return all[i], err
+				return s.again(ctx, v, all[i], from, parsed, accept, err)
 			}
 		}
-		conflict, err := permitted(v, parsed, accept)
+		conflict, err := permitted(v, parsed, slices.Contains(accept, acceptConflicts))
 		if err != nil {
-			return v, err
+			return v, nil, err
+		}
+		highest, err := s.Store.Highest(ctx, v.Kind, v.Scope)
+		if err != nil {
+			return v, nil, err
+		}
+		jump := jumps(v.Version, highest, from)
+		if jump && !slices.Contains(accept, acceptJump) {
+			return v, nil, errs.New("version_jump", map[string]any{"version": v.Version, "highest": highest})
 		}
 		stored, err := s.Store.Save(ctx, v, from, state, bump)
 		if err != nil {
-			return v, err
+			return v, nil, err
 		}
 		if stored {
 			if conflict {
 				s.Conflict(ctx, state)
 			}
-			return v, nil
+			return v, words(conflict, jump), nil
 		}
 		live, _, err := s.Store.LiveOf(ctx, v.Kind, v.Scope)
 		if err != nil {
-			return v, err
+			return v, nil, err
 		}
 		if done, err := standing(v, live, from); done || err != nil {
-			return live, err
+			return s.again(ctx, v, live, from, parsed, accept, err)
 		}
 		holder, err := s.Store.Holder(ctx, v.Kind, v.ID)
 		if err != nil {
-			return v, err
+			return v, nil, err
 		}
 		if holder != "" && holder != v.Scope {
-			return v, errs.New("id_taken", map[string]any{"id": v.ID, "scope": holder})
+			return v, nil, errs.New("id_taken", map[string]any{"id": v.ID, "scope": holder})
 		}
-		highest, err := s.Store.Highest(ctx, v.Kind, v.Scope)
+		highest, err = s.Store.Highest(ctx, v.Kind, v.Scope)
 		if err != nil {
-			return v, err
+			return v, nil, err
 		}
 		if v.Version <= highest {
-			return v, errs.New("version_not_higher", map[string]any{"version": v.Version, "highest": highest})
+			return v, nil, errs.New("version_not_higher", map[string]any{"version": v.Version, "highest": highest})
 		}
 	}
-	return v, errs.New("documents_busy")
+	return v, nil, errs.New("documents_busy")
+}
+
+// jumps tells whether a version is far above the highest one. A first version can be any number.
+func jumps(version, highest, from int64) bool { return from != 0 && version-highest > farthest }
+
+func words(conflict, jump bool) []string {
+	var out []string
+	if conflict {
+		out = append(out, acceptConflicts)
+	}
+	if jump {
+		out = append(out, acceptJump)
+	}
+	return out
+}
+
+// again answers a save that is live already. Its event may not have been sent, so what was confirmed is worked out anew.
+func (s *Service) again(ctx context.Context, v, live domain.Version, from int64, all []check.Document, accept []string, fault error) (domain.Version, []string, error) {
+	if fault != nil || len(accept) == 0 {
+		return live, nil, fault
+	}
+	conflict := false
+	if slices.Contains(accept, acceptConflicts) {
+		// Another document may have changed since. Then the conflict of now counts, and one that cannot be told is left out.
+		conflict, _ = permitted(v, all, true)
+	}
+	jump := false
+	if slices.Contains(accept, acceptJump) {
+		highest, err := s.Store.HighestBelow(ctx, live.Kind, live.Scope, live.Version)
+		if err != nil {
+			return live, nil, err
+		}
+		jump = jumps(live.Version, highest, from)
+	}
+	return live, words(conflict, jump), nil
 }
 
 // standing looks at the live version of the scope, which is the zero Version when there is none. It is true when v is live

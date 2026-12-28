@@ -15,10 +15,12 @@ import (
 	"time"
 
 	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/forseti/internal/groups"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/credential"
 	"github.com/iRavenIO/odin/pkg/errs"
 	"github.com/iRavenIO/odin/pkg/httpx"
+	"github.com/iRavenIO/odin/pkg/ids"
 )
 
 const (
@@ -35,12 +37,15 @@ type Keeper interface {
 	Versions(ctx context.Context, kind, scope string) ([]domain.Version, error)
 	VersionOf(ctx context.Context, kind, scope string, version int64) (domain.Version, bool, error)
 	Highest(ctx context.Context, kind, scope string) (int64, error)
+	Holder(ctx context.Context, kind, id string) (string, error)
 	Save(ctx context.Context, v domain.Version, read int64) (bool, error)
 }
 
 // Service answers the routes of the documents.
 type Service struct {
 	Store Keeper
+	// Groups gives the groups that there are. An error says that nobody knows, and never that there are none.
+	Groups func(ctx context.Context) (map[string]bool, error)
 	// MaxBytes is the most bytes a document may have now.
 	MaxBytes func() int64
 }
@@ -80,10 +85,34 @@ func placeOf(r *http.Request) (kind, scope string, err error) {
 	if kind, err = kindOf(r); err != nil {
 		return "", "", err
 	}
-	if scope = r.PathValue("scope"); scope != domain.Installation {
+	if scope = r.PathValue("scope"); scope != domain.Installation && !ids.Valid(scope, groups.Prefix) {
 		return "", "", errs.New("scope_unknown")
 	}
 	return kind, scope, nil
+}
+
+// exists refuses a scope whose group Heimdall does not know.
+func (s *Service) exists(ctx context.Context, scope string) error {
+	if scope == domain.Installation {
+		return nil
+	}
+	all, err := s.Groups(ctx)
+	if err == nil && !all[scope] {
+		err = errs.New("scope_unknown")
+	}
+	return err
+}
+
+// none is the answer for a scope without a document, or without the version that was asked for.
+func (s *Service) none(ctx context.Context, kind, scope string) error {
+	if _, found, err := s.Store.LiveOf(ctx, kind, scope); err != nil {
+		return err
+	} else if !found {
+		if err := s.exists(ctx, scope); err != nil {
+			return err
+		}
+	}
+	return errs.New("document_unknown")
 }
 
 // description is a version as the lists show it.
@@ -116,7 +145,15 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.JSON(w, http.StatusOK, map[string]any{"documents": describe(all)})
+	type document struct {
+		description
+		Gone bool `json:"gone"`
+	}
+	out := []document{}
+	for i, d := range describe(all) {
+		out = append(out, document{d, all[i].Gone})
+	}
+	return httpx.JSON(w, http.StatusOK, map[string]any{"documents": out})
 }
 
 func (s *Service) listVersions(w http.ResponseWriter, r *http.Request) error {
@@ -129,7 +166,7 @@ func (s *Service) listVersions(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if len(all) == 0 {
-		return errs.New("document_unknown")
+		return s.none(r.Context(), kind, scope)
 	}
 	return httpx.JSON(w, http.StatusOK, map[string]any{"versions": describe(all)})
 }
@@ -140,7 +177,13 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	v, found, err := s.Store.LiveOf(r.Context(), kind, scope)
-	return s.content(w, r, v, found, err)
+	if err == nil && !found {
+		err = s.none(r.Context(), kind, scope)
+	}
+	if err != nil {
+		return err
+	}
+	return content(w, r, v)
 }
 
 func (s *Service) showVersion(w http.ResponseWriter, r *http.Request) error {
@@ -153,20 +196,20 @@ func (s *Service) showVersion(w http.ResponseWriter, r *http.Request) error {
 		return errs.New("document_unknown")
 	}
 	v, found, err := s.Store.VersionOf(r.Context(), kind, scope, n)
-	return s.content(w, r, v, found, err)
+	if err == nil && !found {
+		err = s.none(r.Context(), kind, scope)
+	}
+	if err != nil {
+		return err
+	}
+	return content(w, r, v)
 }
 
 func etag(version int64) string { return `"` + strconv.FormatInt(version, 10) + `"` }
 
 // content answers the bytes exactly as they came. They are somebody's own and stand on the address of the
 // installation, so a browser must never show them as a page.
-func (s *Service) content(w http.ResponseWriter, r *http.Request, v domain.Version, found bool, err error) error {
-	if err != nil {
-		return err
-	}
-	if !found {
-		return errs.New("document_unknown")
-	}
+func content(w http.ResponseWriter, r *http.Request, v domain.Version) error {
 	h := w.Header()
 	h.Set("Cache-Control", "private, no-cache")
 	h.Set("ETag", etag(v.Version))
@@ -213,6 +256,9 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if err := s.exists(r.Context(), scope); err != nil {
+		return err
+	}
 	from, err := named(r.Header)
 	if err != nil {
 		return err
@@ -255,11 +301,21 @@ func (s *Service) save(ctx context.Context, v domain.Version, from int64) (domai
 	if err != nil {
 		return v, err
 	}
+	if live.Gone {
+		return v, errs.New("scope_unknown")
+	}
 	if live.SHA384 == v.SHA384 {
 		return live, nil
 	}
 	if live.Version != from {
 		return v, errs.New("version_conflict", map[string]any{"version": live.Version})
+	}
+	holder, err := s.Store.Holder(ctx, v.Kind, v.ID)
+	if err != nil {
+		return v, err
+	}
+	if holder != "" && holder != v.Scope {
+		return v, errs.New("id_taken", map[string]any{"id": v.ID, "scope": holder})
 	}
 	highest, err := s.Store.Highest(ctx, v.Kind, v.Scope)
 	if err != nil {

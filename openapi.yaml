@@ -40,7 +40,7 @@ paths:
                 additionalProperties: false
                 required: [documents]
                 properties:
-                  documents: { type: array, items: { $ref: "#/components/schemas/Version" } }
+                  documents: { type: array, items: { $ref: "#/components/schemas/Live" } }
         "default": { $ref: "#/components/responses/Error" }
   /forseti/v1/documents/{kind}/{scope}:
     parameters: [{ $ref: "#/components/parameters/Kind" }, { $ref: "#/components/parameters/Scope" }]
@@ -58,7 +58,8 @@ paths:
         is bounded at 32 KiB. The list of warnings has the same bound, and its last entry then says how many are left out.
         The version inside the document must be above every version before it, else `version_not_higher`. A document that is
         live already is answered with 200 and writes nothing. No route removes a document: rules are withdrawn by saving a
-        higher version that names no key.
+        higher version that names no key. An id that another scope has is `id_taken`, also when the group of that scope was
+        removed. A document of a removed group can be read and no longer saved: `scope_unknown`.
       parameters:
         - { name: If-Match, in: header, schema: { type: string }, description: "the live version that was read, as in ETag. Without it `version_required`; another live version is `version_conflict`" }
         - { name: If-None-Match, in: header, schema: { type: string, enum: ["*"] }, description: "`*` in place of If-Match, for the first save" }
@@ -106,7 +107,7 @@ paths:
 components:
   parameters:
     Kind: { name: kind, in: path, required: true, schema: { type: string }, description: "`run`; another is `kind_unknown`" }
-    Scope: { name: scope, in: path, required: true, schema: { type: string }, description: "`installation`; another is `scope_unknown`" }
+    Scope: { name: scope, in: path, required: true, schema: { type: string }, description: "`installation`, or the id of a group. A group that Heimdall does not know is `scope_unknown`; while nobody can say which groups there are, the answer is 503" }
   headers:
     ETag: { schema: { type: string }, description: the version in quotes }
     Repr-Digest: { schema: { type: string }, description: "the SHA-384 of the bytes, as RFC 9530 writes it" }
@@ -178,6 +179,20 @@ components:
         key: { type: string }
         line: { type: integer, minimum: 0, description: 0 when it stands on no line }
         reason: { type: string }
+    Live:
+      type: object
+      additionalProperties: false
+      required: [scope, id, version, sha384, size, warnings, actor, at, gone]
+      properties:
+        scope: { type: string }
+        id: { type: string }
+        version: { type: integer, minimum: 1 }
+        sha384: { type: string }
+        size: { type: integer }
+        warnings: { type: array, items: { $ref: "#/components/schemas/Fault" } }
+        actor: { type: string }
+        at: { type: string, format: date-time }
+        gone: { type: boolean, description: the group of the scope was removed }
     Version:
       type: object
       additionalProperties: false

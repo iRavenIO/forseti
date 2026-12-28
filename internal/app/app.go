@@ -19,6 +19,7 @@ import (
 
 	root "github.com/iRavenIO/forseti"
 	"github.com/iRavenIO/forseti/internal/documents"
+	"github.com/iRavenIO/forseti/internal/groups"
 	"github.com/iRavenIO/forseti/internal/store"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/cache"
@@ -223,12 +224,33 @@ func (p *program) router() *authz.Router {
 	})
 	if p.service == keeping {
 		service := &documents.Service{
-			Store:    &store.Store{DB: p.db, Tenant: p.tenant, Clock: clock.System{}},
+			Store:    p.store(),
+			Groups:   groups.Published{Cache: p.cache}.Existing,
 			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
 		}
 		service.Routes(rt)
 	}
 	return rt
+}
+
+func (p *program) store() *store.Store {
+	return &store.Store{DB: p.db, Tenant: p.tenant, Clock: clock.System{}}
+}
+
+// followGroups marks the documents of removed groups until ctx ends.
+func (p *program) followGroups(ctx context.Context, work *sync.WaitGroup) {
+	f := &groups.Follower{Table: p.store(), Existing: groups.Published{Cache: p.cache}.Existing, Clock: clock.System{}}
+	work.Go(func() { f.Run(ctx) })
+	work.Go(func() {
+		for ctx.Err() == nil {
+			_ = p.queue.Consume(ctx, "EVENTS", "forseti-documents-groups", []string{groups.Deleted}, f.Handle)
+			// The queue did not answer, or its streams are not made yet.
+			select {
+			case <-ctx.Done():
+			case <-time.After(checkEvery):
+			}
+		}
+	})
 }
 
 // health adds the two health routes to the internal port.
@@ -264,6 +286,10 @@ func (p *program) serve(ctx context.Context) error {
 		// An upgrade counts this copy only while it is ready.
 		version.Report(background, p.cache, product, p.service, id, func() bool { return ready.Load() && !stopping.Load() })
 	})
+
+	if p.service == keeping {
+		p.followGroups(background, &work)
+	}
 
 	check := func() {
 		now := p.ready(ctx)

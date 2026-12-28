@@ -8,12 +8,13 @@ func init() {
 	errs.Register("scope_unknown", 404, "There is no such scope.")
 	errs.Register("document_unknown", 404, "There is no such document, or it has no such version.")
 	errs.Register("policy_invalid", 422, "The policy has a fault. Nothing was saved.")
+	errs.Register("id_taken", 409, "Another scope has a document with this id.")
 	errs.Register("version_not_higher", 409, "The version in the document must be above every version before it.")
 	errs.Register("version_required", 428, "The header If-Match must name the version that was read, or If-None-Match must be * for the first save.")
 	errs.Register("document_too_large", 413, "The document is larger than the installation allows.")
 }
 
-// Installation is the scope of the document that holds for everybody.
+// Installation is the scope of the document that holds for everybody. Every other scope is the id of a group.
 const Installation = "installation"
 
 // Fault is one thing that is wrong in a document, or a warning. Line is 0 when it stands on no line.
@@ -29,4 +30,6 @@ type Version struct {
 	Version, Size, At              int64
 	Warnings                       []Fault
 	Bytes                          []byte
+	// Gone says that the group of the scope was removed. Only a live version has it.
+	Gone bool
 }

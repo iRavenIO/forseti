@@ -4,7 +4,7 @@ The policy service of Odin. It will keep the rules for agents: one document for 
 A signed-in person gets the documents that hold for that person, signed.
 The place where the work happens checks the signature and decides by itself.
 Forseti takes no part in a single decision and never sees content.
-**It is being built.** It keeps the document of the installation. Documents of groups and the signed answer come next.
+**It is being built.** It keeps the documents of the installation and of its groups. The signed answer comes next.
 
 ## What you need
 
@@ -54,7 +54,7 @@ make test
 make itest
 ```
 
-`make test` needs nothing else. `make itest` needs the development stack, with no tables of Forseti or Odin in it: the tests make them and remove them.
+`make test` needs nothing else. `make itest` needs the development stack, with no tables of Forseti, Heimdall or Odin in it: the tests make them and remove them. One test makes its groups in the program `heimdall` and needs a clone of [`heimdall`](https://github.com/iRavenIO/heimdall) beside `odin`.
 
 ## Part of Odin
 

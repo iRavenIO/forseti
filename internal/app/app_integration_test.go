@@ -140,7 +140,7 @@ func (s *setup) as(service string) []string {
 func (s *setup) migrate(t *testing.T) {
 	t.Helper()
 	cmd := exec.Command(s.program, Migrate)
-	cmd.Env = s.as(documents)
+	cmd.Env = s.as(keeping)
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
 }
@@ -149,7 +149,7 @@ func TestMigrate_ASecondRunChangesNothing(t *testing.T) {
 	s := prepare(t)
 	s.migrate(t)
 	tables, applied := s.tables(t, "forseti"), s.read(t, migrations)
-	require.Equal(t, []string{"forseti_schema_migration"}, tables)
+	require.Equal(t, []string{"forseti_document", "forseti_schema_migration", "forseti_version"}, tables)
 	require.Len(t, applied, 1)
 	s.migrate(t)
 	require.Equal(t, tables, s.tables(t, "forseti"))
@@ -239,7 +239,8 @@ func TestServices_StartReadyAndStopOnSIGTERM(t *testing.T) {
 			for url, want := range map[string]int{
 				"http://" + r.internal + "/healthz": 200, "http://" + r.internal + "/readyz": 200,
 				"http://" + r.internal + "/metrics": 200, "http://" + r.public + "/readyz": 404,
-				"http://" + r.public + "/forseti/v1/kinds": 404,
+				// The routes of the documents are those of one service only.
+				"http://" + r.public + "/forseti/v1/kinds": map[string]int{keeping: 401, effective: 404}[service],
 			} {
 				status, _ := call(t, http.MethodGet, url, "", "")
 				require.Equal(t, want, status, url)
@@ -291,7 +292,7 @@ func TestSettings_OdinTakesThem(t *testing.T) {
 		}
 	}()
 
-	r := start(t, s.program, documents, s.as(documents))
+	r := start(t, s.program, keeping, s.as(keeping))
 	// Without odin the service would never become ready: it is ended then, and the test fails.
 	go func() {
 		<-ended

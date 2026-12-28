@@ -18,6 +18,8 @@ import (
 	"time"
 
 	root "github.com/iRavenIO/forseti"
+	"github.com/iRavenIO/forseti/internal/documents"
+	"github.com/iRavenIO/forseti/internal/store"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
@@ -40,7 +42,7 @@ const (
 	// Migrate is the command that brings the tables up to date.
 	Migrate = "migrate"
 
-	documents = "documents"
+	keeping   = "documents"
 	effective = "effective"
 
 	checkEvery = 5 * time.Second
@@ -49,7 +51,7 @@ const (
 )
 
 // Services are the run modes of the program.
-var Services = []string{documents, effective}
+var Services = []string{keeping, effective}
 
 // ErrRefused says that the installed release does not let this one start.
 var ErrRefused = errors.New("the installed release refuses this one")
@@ -210,15 +212,23 @@ func (p *program) ready(ctx context.Context) bool {
 	return p.settings.Ready() && p.tablesReady(ctx) && p.cache.Ping(ctx) == nil && p.queue.Ping(ctx) == nil
 }
 
-// router registers the routes of the service. There is none yet.
+// router registers the routes of the service.
 func (p *program) router() *authz.Router {
 	verifier := credential.NewVerifier(credential.Config{BaseURL: p.baseURL, Tenant: p.tenant}, p.cache, clock.System{})
-	return authz.NewRouter(authz.Deps{
+	rt := authz.NewRouter(authz.Deps{
 		Limits:       httpx.Limits{Product: product, Cache: p.cache, Clock: clock.System{}, Proxies: p.proxies},
 		BaseURL:      p.baseURL,
 		InstallState: p.install.Phase,
 		Verifier:     verifier,
 	})
+	if p.service == keeping {
+		service := &documents.Service{
+			Store:    &store.Store{DB: p.db, Tenant: p.tenant, Clock: clock.System{}},
+			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
+		}
+		service.Routes(rt)
+	}
+	return rt
 }
 
 // health adds the two health routes to the internal port.

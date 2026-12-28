@@ -1,0 +1,1 @@
+`documents.json` and `keys.json` are the public vectors of `tests/fixtures/policy-vectors/` in [iRavenIO/aviary](https://github.com/iRavenIO/aviary) at commit `080b8872fcd2`, unchanged. Replace them together with the version of `go/policy` in `go.mod`.

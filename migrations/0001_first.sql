@@ -1,0 +1,1 @@
+-- Forseti has no tables of its own yet. The names of its tables begin with forseti_.

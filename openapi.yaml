@@ -1,0 +1,8 @@
+openapi: 3.1.0
+info:
+  title: Forseti
+  version: "0.0.0"
+  license:
+    name: Apache-2.0
+# There is no route yet beyond the health of a service, which is on its internal port.
+paths: {}

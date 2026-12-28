@@ -1,20 +1,64 @@
 # Forseti
 
-The rules of Odin: it will say what an agent may do, for the whole installation and for each group.
+The policy service of Odin. It will keep the rules for agents: one document for the whole installation and one for each group.
+A signed-in person gets the documents that hold for that person, signed.
+The place where the work happens checks the signature and decides by itself.
+Forseti takes no part in a single decision and never sees content.
+**It is being built. It keeps no documents yet:** the program starts, makes its first table and declares its settings.
 
-**Coming soon. There is no code here yet.** This page says what Forseti is going to do. It can still change while it is designed.
+## What you need
 
-## What it will do
+- Go 1.27.
+- `staticcheck`, for `make check`.
+- To run the program: rqlite, Valkey, NATS with JetStream, a key service with the transit engine (OpenBao or Vault), and the program `odin` for settings. The development stack in [`dev/` of `odin`](https://github.com/iRavenIO/odin/tree/main/dev) has the stores.
 
-- Keep one policy for the installation and one for each group, with versions and history.
-- Merge them for each person, by one fixed order, and sign the result.
-- Later: permissions for each tool, a person who approves an action, and checks on what goes in and out.
+## Build and run
 
-Groups and people come from [Heimdall](https://github.com/iRavenIO/heimdall).
+```sh
+make build
+./bin/forseti version
+```
+
+To run it against the development stack, clone [`odin`](https://github.com/iRavenIO/odin) beside this repository and start the stack with `../odin/dev/up.sh` (it uses Docker Compose). Then:
+
+```sh
+set -a; . ../odin/dev/stack.env; set +a
+export ODIN_KEYSERVICE_TOKEN_FILE=../odin/dev/forseti-documents.token
+bin/forseti migrate
+bin/forseti documents
+```
+
+| First argument | What it does |
+|---|---|
+| `documents` | Will keep the documents. No route yet |
+| `effective` | Will give the signed answer. It has its own token of the key service, `forseti-effective.token` in the development stack. No route yet |
+| `migrate` | Makes the tables and the streams of the queue. A second run changes nothing |
+| `version` | Prints the release |
+
+A service answers on `ODIN_HTTP_ADDR` (`:8080`), and on `ODIN_INTERNAL_ADDR` (`:8081`) with `/healthz`, `/readyz` and `/metrics`. It is ready when Odin's settings service has published the settings of Forseti.
+
+Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1) and `ODIN_LOG_LEVEL=debug`.
+
+Settings, changed in Odin:
+
+| Setting | Least | Most | Default |
+|---|---|---|---|
+| `forseti.effective.hours` | 1 | 720 | 72 |
+| `forseti.documents.max_kib` | 1 | 256 | 64 |
+
+## Test
+
+```sh
+make check
+make test
+make itest
+```
+
+`make test` needs nothing else. `make itest` needs the development stack, with no tables of Forseti or Odin in it: the tests make them and remove them.
 
 ## Part of Odin
 
-Odin is a back end for AI agents that you run yourself: sign-in, a gateway to models, traces, and encrypted data for each person. Those parts work today. See [odin.iraven.io](https://odin.iraven.io). The charts are in [`asgard`](https://github.com/iRavenIO/asgard).
+Odin is a back end for AI agents that you run yourself. See [odin.iraven.io](https://odin.iraven.io). Groups and people come from [Heimdall](https://github.com/iRavenIO/heimdall). The charts are in [`asgard`](https://github.com/iRavenIO/asgard).
 
 The parts of Odin have names from the old stories of the North. Forseti is the god who settles disputes.
 

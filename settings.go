@@ -1,0 +1,24 @@
+// Package forseti holds what the product declares at its root: its settings and its migrations.
+package forseti
+
+import (
+	"embed"
+
+	"github.com/iRavenIO/odin/pkg/settings"
+)
+
+// Migrations is here because an embedded folder must lie below the file that embeds it.
+//
+//go:embed migrations/*.sql
+var Migrations embed.FS
+
+// Settings declares the settings of Forseti.
+func Settings() *settings.Set {
+	number := func(name string, def int, low, high float64) settings.Def {
+		return settings.Def{Name: name, Type: "number", Default: def, Min: &low, Max: &high, WriteRole: "admin"}
+	}
+	return settings.Declare("forseti", []settings.Def{
+		number("forseti.effective.hours", 72, 1, 720),
+		number("forseti.documents.max_kib", 64, 1, 256),
+	})
+}

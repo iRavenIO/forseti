@@ -7,6 +7,7 @@ info:
 paths:
   /forseti/v1/kinds:
     get:
+      operationId: listKinds
       summary: The kinds of policy (forseti.documents.read).
       responses:
         "200":
@@ -18,6 +19,7 @@ paths:
   /forseti/v1/kinds/{kind}:
     parameters: [{ $ref: "#/components/parameters/Kind" }]
     get:
+      operationId: getKind
       summary: The key table of one kind (forseti.documents.read).
       responses:
         "200":
@@ -29,6 +31,7 @@ paths:
   /forseti/v1/documents/{kind}:
     parameters: [{ $ref: "#/components/parameters/Kind" }]
     get:
+      operationId: listDocuments
       summary: The scopes that have a document, each with its live version (forseti.documents.read).
       responses:
         "200":
@@ -45,12 +48,14 @@ paths:
   /forseti/v1/documents/{kind}/{scope}:
     parameters: [{ $ref: "#/components/parameters/Kind" }, { $ref: "#/components/parameters/Scope" }]
     get:
+      operationId: getDocument
       summary: The live document, byte for byte (forseti.documents.read).
       responses:
         "200": { $ref: "#/components/responses/Document" }
         "304": { description: the version that If-None-Match names is live }
         "default": { $ref: "#/components/responses/Error" }
     put:
+      operationId: putDocument
       summary: Saves a document and makes it live (forseti.documents.write, a signed-in person only).
       description: |
         The document is checked whole before it is saved: `policy_invalid` has in `details` the `step` that found the faults,
@@ -87,6 +92,7 @@ paths:
   /forseti/v1/documents/{kind}/{scope}/check:
     parameters: [{ $ref: "#/components/parameters/Kind" }, { $ref: "#/components/parameters/Scope" }]
     post:
+      operationId: checkDocument
       summary: What a document would change, and with which live documents it conflicts. It saves nothing (forseti.documents.read).
       description: |
         A document with faults is answered with 200 too, and then has no conflicts and no changes. The version is not compared
@@ -106,6 +112,7 @@ paths:
   /forseti/v1/view/{kind}:
     parameters: [{ $ref: "#/components/parameters/Kind" }]
     get:
+      operationId: viewPolicy
       summary: What a person or a set of groups gets, and which document each value comes from. Not signed (forseti.effective.view).
       description: |
         Give either `user` or `groups`. `policy_conflict` (409) as in the answer for a person. A user whose published record is
@@ -124,6 +131,7 @@ paths:
   /forseti/v1/documents/{kind}/{scope}/versions:
     parameters: [{ $ref: "#/components/parameters/Kind" }, { $ref: "#/components/parameters/Scope" }]
     get:
+      operationId: listDocumentVersions
       summary: Every version of a document, the newest first (forseti.documents.read).
       responses:
         "200":
@@ -143,6 +151,7 @@ paths:
       - { $ref: "#/components/parameters/Scope" }
       - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
     get:
+      operationId: getDocumentVersion
       summary: One version of a document, byte for byte (forseti.documents.read).
       responses:
         "200": { $ref: "#/components/responses/Document" }
@@ -151,6 +160,7 @@ paths:
   /forseti/v1/effective/{kind}:
     parameters: [{ $ref: "#/components/parameters/Kind" }]
     get:
+      operationId: getEffectivePolicy
       summary: The policy documents that hold for the caller, merged and signed (a signed-in person; another application or a key with the scope forseti.effective).
       description: |
         A key has to name a user, by itself or with the header Odin-User. An application whose token does not tell the groups
@@ -183,6 +193,7 @@ paths:
         "default": { $ref: "#/components/responses/Error" }
   /forseti/v1/acts/epoch:
     post:
+      operationId: startEpoch
       summary: Begins a new epoch with a new signing key (forseti.epoch.start, which only the owner has, a signed-in person only).
       description: |
         After an error, send the same request again with the same Idempotency-Key: it finishes what is missing and makes no
@@ -220,6 +231,7 @@ paths:
         "default": { $ref: "#/components/responses/Error" }
   /forseti/.well-known/jwks.json:
     get:
+      operationId: getJwks
       summary: The public keys that are in use, as a JWK set (no credential).
       description: "`policy_not_ready` (503) until this service has made the first key. A copy that was started again answers so too until it has opened the keeper, although there is a key. It does not mean that there is no policy."
       security: []
@@ -237,6 +249,7 @@ paths:
         "default": { $ref: "#/components/responses/Error" }
   /forseti/.well-known/epochs:
     get:
+      operationId: listEpochs
       summary: Every statement about a signing key, in order (no credential).
       description: "`policy_not_ready` (503) until this service has made the first key. A copy that was started again answers so too until it has opened the keeper, although there is a key. It does not mean that there is no policy."
       security: []

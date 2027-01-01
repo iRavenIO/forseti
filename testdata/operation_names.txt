@@ -1,0 +1,13 @@
+GET /forseti/.well-known/epochs listEpochs
+GET /forseti/.well-known/jwks.json getJwks
+GET /forseti/v1/documents/{kind} listDocuments
+GET /forseti/v1/documents/{kind}/{scope} getDocument
+GET /forseti/v1/documents/{kind}/{scope}/versions listDocumentVersions
+GET /forseti/v1/documents/{kind}/{scope}/versions/{version} getDocumentVersion
+GET /forseti/v1/effective/{kind} getEffectivePolicy
+GET /forseti/v1/kinds listKinds
+GET /forseti/v1/kinds/{kind} getKind
+GET /forseti/v1/view/{kind} viewPolicy
+POST /forseti/v1/acts/epoch startEpoch
+POST /forseti/v1/documents/{kind}/{scope}/check checkDocument
+PUT /forseti/v1/documents/{kind}/{scope} putDocument

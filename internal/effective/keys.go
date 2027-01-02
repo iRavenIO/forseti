@@ -57,6 +57,14 @@ func (k *Keys) Reader() *keeper.Reader {
 	return nil
 }
 
+// Signer is the open signing key, or nil before it is open.
+func (k *Keys) Signer() Signer {
+	if opened := k.keeper.Load(); opened != nil {
+		return opened
+	}
+	return nil
+}
+
 // Pass writes the published records again, and ends the old key of a planned change when its time is over. A reader does only
 // the first.
 func (k *Keys) Pass(ctx context.Context) error {

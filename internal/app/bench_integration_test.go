@@ -3,9 +3,7 @@
 package app
 
 import (
-	"context"
 	"fmt"
-	"net/http/httptest"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -18,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/iRavenIO/forseti/internal/domain"
-	"github.com/iRavenIO/forseti/internal/effective"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/ids"
 	"github.com/iRavenIO/odin/pkg/rq"
@@ -273,33 +270,19 @@ func TestBench_Waiting(t *testing.T) {
 	}
 }
 
-// counted counts the reads for an answer. Each answer that is signed reads once before it.
-type counted struct {
-	effective.Reads
-	n atomic.Int64
-}
-
-func (c *counted) Layers(ctx context.Context, state rq.Stmt, kind string, groups []string) (int64, int64, []domain.Layer, bool, error) {
-	c.n.Add(1)
-	return c.Reads.Layers(ctx, state, kind, groups)
-}
-
 func TestBench_Reconnect(t *testing.T) {
 	a := serveAnswers(t)
 	a.save(t, theDocument, text(1, ""), "If-None-Match", "*")
-	reads := &counted{Reads: a.p.reads}
-	a.p.reads = reads
-	web := httptest.NewServer(a.p.router().Public())
-	t.Cleanup(web.Close)
-	a.base = web.URL
-	tokens, tags := a.people(t)
-	reads.n.Store(0)
+	service, count := a.counted(t)
+	tokens, tags := service.people(t)
+	require.EqualValues(t, many, count.Load())
+	count.Store(0)
 	var same atomic.Int64
 	each(func(i int) {
-		if got, err := a.ask("GET", theAnswer, tokens[i], "", "If-None-Match", tags[i]); err == nil && got.status == 304 {
+		if got, err := service.ask("GET", theAnswer, tokens[i], "", "If-None-Match", tags[i]); err == nil && got.status == 304 {
 			same.Add(1)
 		}
 	})
 	require.EqualValues(t, many, same.Load())
-	row("5,000 clients come back and all get `304`: answers made and signed", "0", strconv.FormatInt(reads.n.Load(), 10), "")
+	row("5,000 clients come back and all get `304`: answers signed", "0", strconv.FormatInt(count.Load(), 10), "")
 }

@@ -105,35 +105,49 @@ func (k *Keys) Begin(ctx context.Context, person, request string, a Act) (keeper
 	if a.Reason == signed.Restored {
 		hook = keeper.WithHook(k.Store.Restored(request, a.VersionsAbove, a.EpochAbove, k.Clock.Now().UnixMilli())...)
 	}
-	began, err := opened.Start(ctx, a.Reason, a.EpochAbove, person, request, hook)
-	if err != nil {
-		return began, refusal(err)
-	}
-	// The keeper gives back the epoch that this request began before, whatever is asked for now.
-	same := began.Actor == person
-	if same && a.Reason == signed.Restored {
-		if same, err = k.Store.AskedFor(ctx, request, a.VersionsAbove, a.EpochAbove); err != nil {
-			return began, err
+	return k.Ledger.Started(ctx, person, request, a.Reason, func() (keeper.Epoch, error) {
+		began, err := opened.Start(ctx, a.Reason, a.EpochAbove, person, request, hook)
+		if err != nil {
+			return began, refusal(err)
+		}
+		// The keeper gives back the epoch that this request began before, whatever is asked for now.
+		same := began.Actor == person
+		if same && a.Reason == signed.Restored {
+			if same, err = k.Store.AskedFor(ctx, request, a.VersionsAbove, a.EpochAbove); err != nil {
+				return began, err
+			}
+		}
+		if !same {
+			return began, errs.New("idempotency_conflict")
+		}
+		return began, nil
+	}, refused)
+}
+
+var refusals = []struct {
+	is   error
+	code string
+}{
+	{keeper.ErrOldKey, "old_key_closed"},
+	{keeper.ErrBehind, "policy_behind"},
+	{keeper.ErrNoEpoch, "policy_not_ready"},
+	{keeper.ErrRequest, "idempotency_conflict"},
+	{keeper.ErrNoNumber, "epoch_too_high"},
+}
+
+// refused tells whether the keeper refused, and so began no epoch.
+func refused(err error) bool {
+	for _, known := range refusals {
+		if errs.Is(err, known.code) {
+			return true
 		}
 	}
-	if !same {
-		return began, errs.New("idempotency_conflict")
-	}
-	return began, nil
+	return false
 }
 
 // refusal gives an error of the keeper the code that the caller can act on.
 func refusal(err error) error {
-	for _, known := range []struct {
-		is   error
-		code string
-	}{
-		{keeper.ErrOldKey, "old_key_closed"},
-		{keeper.ErrBehind, "policy_behind"},
-		{keeper.ErrNoEpoch, "policy_not_ready"},
-		{keeper.ErrRequest, "idempotency_conflict"},
-		{keeper.ErrNoNumber, "epoch_too_high"},
-	} {
+	for _, known := range refusals {
 		if errors.Is(err, known.is) {
 			return errs.New(known.code)
 		}

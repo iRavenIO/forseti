@@ -13,6 +13,8 @@ import (
 
 	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/forseti/internal/ledger"
+	"github.com/iRavenIO/forseti/internal/ledger/ledgertest"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/credential"
 	"github.com/iRavenIO/odin/pkg/errs"
@@ -94,7 +96,7 @@ func (h *heads) WriteHead(context.Context, string) error {
 func TestKeep_WhatFailedAfterTheStoreIsMadeGoodByTheSameSave(t *testing.T) {
 	q := testkit.Queue("tnt_one", testkit.Clock(time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)))
 	h, o := &heads{fault: errs.New("cache_unavailable")}, &oneVersion{}
-	s := &Service{Store: o, Queue: q}
+	s := &Service{Store: o, Ledger: ledger.Ledger{Teller: &ledgertest.Book{}}, Queue: q}
 	v := versionOf(t, domain.Installation, "acme", 7, "")
 	sent := func() int { return len(q.Sent(Changed)) }
 
@@ -131,7 +133,7 @@ func TestKeep_WhatFailedAfterTheStoreIsMadeGoodByTheSameSave(t *testing.T) {
 func TestSave_IsCheckedAgainWhenAnotherDocumentCameBetween(t *testing.T) {
 	o := &oneVersion{}
 	told := []int64{}
-	s := &Service{Store: o, Conflict: func(_ context.Context, state int64, _ []domain.Conflict) { told = append(told, state) }}
+	s := &Service{Store: o, Ledger: ledger.Ledger{Teller: &ledgertest.Book{}}, Conflict: func(_ context.Context, state int64, _ []domain.Conflict) { told = append(told, state) }}
 	v := versionOf(t, "grp_a", "red", 1, "force: { run: { vm: { cpus: 4 } } }\n")
 	save := func(accept ...string) (string, error) {
 		o.live = nil
@@ -236,7 +238,7 @@ func TestSave_AJumpIsTheLastRefusalAndIsToldWhenItWasNeeded(t *testing.T) {
 	save := func(rest string, accept ...string) ([]string, string) {
 		old := versionOf(t, "grp_a", "red", 7, "")
 		o := &oneVersion{highest: 7, others: []domain.Version{old, blue}}
-		s := &Service{Store: o, Conflict: func(context.Context, int64, []domain.Conflict) {}}
+		s := &Service{Store: o, Ledger: ledger.Ledger{Teller: &ledgertest.Book{}}, Conflict: func(context.Context, int64, []domain.Conflict) {}}
 		_, used, err := s.save(t.Context(), versionOf(t, "grp_a", "red", 1_000_008, rest), 7, writer{accept: accept}, rq.Stmt{})
 		var e *errs.Error
 		if errors.As(err, &e) {
@@ -273,7 +275,7 @@ func TestKeep_ASaveSentAgainTellsWhatWasConfirmed(t *testing.T) {
 	next := versionOf(t, "grp_a", "red", 1_000_008, "")
 	// The first try was stored, and its event was not sent.
 	o := &oneVersion{highest: 7, live: &next}
-	s := &Service{Store: o, Queue: q}
+	s := &Service{Store: o, Ledger: ledger.Ledger{Teller: &ledgertest.Book{}}, Queue: q}
 	_, _, err := s.keep(t.Context(), &heads{}, next, 7, writer{accept: []string{acceptJump, acceptConflicts}})
 	require.NoError(t, err)
 	require.JSONEq(t, `{"kind":"run","scope":"grp_a","id":"red","version":1000008,"sha384":"`+next.SHA384+`","by":"usr_one","accepted":["version_jump"]}`, string(q.Sent(Changed)[0].Data))
@@ -301,7 +303,7 @@ func TestSave_WhatStopsSomebodyNeedsTheOwner(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			o := &oneVersion{others: []domain.Version{blue, all}, seen: c.seen}
 			var accepted, overridden []domain.Conflict
-			s := &Service{Store: o, Conflict: func(_ context.Context, _ int64, found []domain.Conflict) { accepted = found },
+			s := &Service{Store: o, Ledger: ledger.Ledger{Teller: &ledgertest.Book{}}, Conflict: func(_ context.Context, _ int64, found []domain.Conflict) { accepted = found },
 				Overridden: func(_ context.Context, _ int64, found []domain.Conflict, by string, sets int64) {
 					require.Equal(t, "usr_one", by)
 					require.Equal(t, c.sets, sets)

@@ -63,6 +63,13 @@ func (s *Store) State(ctx context.Context, kind string) (int64, error) {
 	return state, err
 }
 
+// HasEpoch tells whether an epoch ever began in this database.
+func (s *Store) HasEpoch(ctx context.Context) (bool, error) {
+	var n int64
+	err := s.DB.QueryOne(ctx, rq.Weak, rq.Stmt{SQL: "SELECT COUNT(*) FROM forseti_epoch"}, &n)
+	return n > 0, err
+}
+
 // LiveBytes are the live versions of a kind with their bytes, and a state that is not later than they are.
 func (s *Store) LiveBytes(ctx context.Context, kind string) ([]domain.Version, int64, error) {
 	state, err := s.State(ctx, kind)

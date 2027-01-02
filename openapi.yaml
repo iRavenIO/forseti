@@ -65,7 +65,8 @@ paths:
         1,000,000 above the highest is `version_jump` (409), with `version` and `highest` in `details`, until the writer accepts it. The first
         version can be any number. A document that is
         live already is answered with 200 and writes nothing. No route removes a document: rules are withdrawn by saving a
-        higher version that names no key. While the database holds less than what was published, `policy_behind` (503). A 503
+        higher version that names no key. While the database holds less than what was published, `policy_behind` (503). In an installation
+        with Vör a save that cannot be recorded first is `act_not_recorded` (503), with `cause` in `details`, and is not done. Another 503
         can also come after the version was stored: the same request sent again answers 200. An id that another scope has is
         `id_taken`, also when the group of that scope was removed. A document of a removed group can be read and no longer saved: `scope_unknown`.
         A document that cannot hold together with a live one is `policy_conflict` (409), with `conflicts`, `more`, `sets`, `sets_hit` and
@@ -220,6 +221,7 @@ paths:
         second epoch. The same key with another body, or from another person, is `idempotency_conflict`. `old_key_closed` (409): `changed` needs the old key,
         which does not open; when it is lost, use `lost`. `policy_behind` (503): the database holds less than what was
         published, so only `restored` is taken. `policy_not_ready` (503): there is no signing key, or it is not open yet.
+        `act_not_recorded` (503), with `cause` in `details`: the installation has Vör and the act could not be recorded first. It was not done.
         `epoch_too_high` (409): the published record names an epoch that is too high to be true.
       parameters:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1, maxLength: 128 }, description: "printable ASCII without spaces" }

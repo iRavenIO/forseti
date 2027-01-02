@@ -2,6 +2,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/iRavenIO/forseti/internal/effective"
 	"github.com/iRavenIO/forseti/internal/groups"
 	"github.com/iRavenIO/forseti/internal/head"
+	"github.com/iRavenIO/forseti/internal/ledger"
 	"github.com/iRavenIO/forseti/internal/sets"
 	"github.com/iRavenIO/forseti/internal/store"
 	"github.com/iRavenIO/forseti/internal/view"
@@ -44,6 +46,8 @@ import (
 	"github.com/iRavenIO/odin/pkg/settings"
 	"github.com/iRavenIO/odin/pkg/signed/keeper"
 	"github.com/iRavenIO/odin/pkg/version"
+	"github.com/iRavenIO/vor/send"
+	"github.com/iRavenIO/vor/tell"
 )
 
 const (
@@ -82,6 +86,8 @@ type boot struct {
 	httpAddr, internalAddr                     string
 	proxies                                    int
 	debug                                      bool
+	// Where Vör is, the folder in which the records for it wait, and the file with the key that sends them.
+	vorURL, vorDir, vorTokenFile string
 }
 
 func readBoot(get func(string) string) (boot, error) {
@@ -91,6 +97,9 @@ func readBoot(get func(string) string) (boot, error) {
 		internalAddr: ":8081",
 		proxies:      1,
 		debug:        get("ODIN_LOG_LEVEL") == "debug",
+		vorURL:       get("ODIN_VOR_URL"),
+		vorDir:       cmp.Or(get("ODIN_VOR_DIR"), "/var/lib/forseti/vor"),
+		vorTokenFile: cmp.Or(get("ODIN_VOR_TOKEN_FILE"), "/var/run/forseti/vor.token"),
 	}
 	var name string
 	needed := map[string]*string{
@@ -154,7 +163,10 @@ type program struct {
 	book     alerts.Book
 	// documents is made by keeper.
 	documents *documents.Service
-	once      sync.Once
+	teller    *tell.Teller
+	// told is the teller, or that of a test.
+	told ledger.Teller
+	once sync.Once
 	// headsOpen says that the heads were written, and the signing key made, since this copy started.
 	headsOpen, headsFailed bool
 }
@@ -181,6 +193,11 @@ func (p *program) open() (err error) {
 	p.settings = root.Settings().OpenWith(p.sealer)
 	p.install = install.NewReader(p.cache, clock.System{})
 	p.files = root.Migrations
+	if p.teller, err = tell.New(tell.Options{Service: product, Dir: p.vorDir, Address: cmp.Or(p.vorURL, p.baseURL), Audience: p.baseURL,
+		Credential: send.TokenFile(p.vorTokenFile), Install: p.install, Most: func() int64 { return p.settings.Int("forseti.ledger.waiting") }}); err != nil {
+		return err
+	}
+	p.told = p.teller
 	p.connect()
 	return nil
 }
@@ -190,12 +207,20 @@ func (p *program) connect() {
 	p.behind = alerts.Standing{Alerts: alerts.Alerts{Queue: p.queue}, Key: storeBehind}
 	p.book.Table, p.book.Alerts, p.book.Clock = p.store(), alerts.Alerts{Queue: p.queue}, p.clock
 	p.keys.Store, p.keys.Queue, p.keys.Clock = p.store(), p.queue, p.clock
+	p.keys.Ledger = p.ledger()
 	p.reads, p.signer = p.store(), p.keys.Signer
 	p.waits.Cache, p.waits.Clock = p.cache, p.clock
 	p.waits.Most = func() int64 { return p.settings.Int("forseti.effective.waiters") }
 }
 
+func (p *program) ledger() ledger.Ledger {
+	return ledger.Ledger{Teller: p.told, Installation: p.tenant}
+}
+
 func (p *program) close() {
+	if p.teller != nil {
+		_ = p.teller.Close()
+	}
 	if p.queue != nil {
 		p.queue.Close()
 	}
@@ -260,8 +285,15 @@ func (p *program) openHeads(ctx context.Context) bool {
 	base := head.Config(p.store(), p.cache, func(ctx context.Context, behind bool) { p.behind.Set(ctx, lowerState, behind) })
 	var err error
 	if p.service == answering {
-		if err = p.keys.Open(ctx, base, p.sealer, p.baseURL, p.tenant); err == nil {
+		var has bool
+		if has, err = p.store().HasEpoch(ctx); err == nil {
+			err = p.keys.Open(ctx, base, p.sealer, p.baseURL, p.tenant)
+		}
+		if err == nil {
 			p.reader.Store(p.keys.Reader())
+			if !has {
+				p.ledger().First(ctx)
+			}
 		}
 	} else {
 		var r *keeper.Reader
@@ -376,6 +408,7 @@ func (p *program) keeper() *documents.Service {
 			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
 			Heads:    p.heads,
 			Queue:    p.queue,
+			Ledger:   p.ledger(),
 			Conflict: p.book.InConflict, Overridden: p.book.Overridden,
 		}
 	})
@@ -488,6 +521,7 @@ func (p *program) serve(ctx context.Context) error {
 		version.Report(background, p.cache, product, p.service, id, func() bool { return ready.Load() && !stopping.Load() })
 	})
 
+	work.Go(func() { p.teller.Run(background) })
 	if p.service == keeping {
 		p.followGroups(background, &work)
 		work.Go(func() { p.followUsers(background) })

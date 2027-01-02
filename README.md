@@ -271,7 +271,7 @@ The act also puts two alerts right, because the backup says about them what was 
 
 From then on every document needs a version above `versions_above`, also a new one and one that the restored database does not know. So a version that a device may have seen never comes back with other content. With `versions_above` 0 only the versions that the restored database still knows are safe from that.
 
-Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1) and `ODIN_LOG_LEVEL=debug`.
+Boot settings: `ODIN_NAME`, `ODIN_BASE_URL`, `ODIN_TENANT_ID`, `ODIN_FORSETI_DB_URL`, `ODIN_CACHE_URL`, `ODIN_QUEUE_URL`, `ODIN_KEYSERVICE_URL`, and either `ODIN_KEYSERVICE_ROLE` or, for development, `ODIN_KEYSERVICE_TOKEN_FILE`. Optional: `ODIN_HTTP_ADDR`, `ODIN_INTERNAL_ADDR`, `ODIN_TRUSTED_PROXIES` (1), `ODIN_LOG_LEVEL=debug`, and for the ledger `ODIN_VOR_DIR` (`/var/lib/forseti/vor`), `ODIN_VOR_TOKEN_FILE` (`/var/run/forseti/vor.token`) and `ODIN_VOR_URL` (the base address).
 
 Settings, changed in Odin:
 
@@ -281,6 +281,26 @@ Settings, changed in Odin:
 | `forseti.effective.wait_seconds` | 1 | 50 | 25 |
 | `forseti.effective.waiters` | 100 | 50,000 | 5,000 |
 | `forseti.documents.max_kib` | 1 | 256 | 64 |
+| `forseti.ledger.waiting` | 1,000 | 1,000,000 | 100,000 |
+
+### What goes into the ledger
+
+In an installation that has Vör, Forseti tells it of these acts. Without Vör it tells nobody, and keeps nothing in its place.
+
+| Event | When | What it says |
+|---|---|---|
+| `policy.saved` | before a document is saved, and after | kind, scope, id, version, SHA-384, who saved it, and `sets_hit` when the owner overrode a conflict |
+| `epoch.started` | before a new signing key is made, and after | epoch, reason, `kid`, who asked |
+
+No event holds anything of a document. Both records of an act have the same `source_id`: the first has the outcome `running`, the second `ok` or `error`. A first one without a second means that nobody knows the end, for example because the store did not answer. A save that is live already writes nothing and is not told of. A request for an epoch that is sent again is told of again with the same `source_id`: it is the same act. The first epoch of a new installation begins by itself, so it is told of after it began, and by two copies that start together twice, with one `source_id`.
+
+When the first record cannot be written, the act is not done: `503 act_not_recorded`. `cause` in `details` is `too_many_waiting` (Vör is away, or has not approved this sender, and `forseti.ledger.waiting` records wait), `not_written` (the folder) or `installation_unknown`. That holds for a stolen key too. Bring Vör back, approve the sender, or raise the setting.
+
+Each copy of each service is a sender of its own:
+
+1. Give it a folder of its own that outlives it, writable by the user 65532: `ODIN_VOR_DIR`. Its keys lie there.
+2. Give it a key with the scope `vor.send` in a file: `ODIN_VOR_TOKEN_FILE`.
+3. Approve the sender `forseti` in Vör. Until then the records wait.
 
 ## For a place that checks an answer
 

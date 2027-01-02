@@ -17,6 +17,7 @@ import (
 	"github.com/iRavenIO/forseti/envelope"
 	"github.com/iRavenIO/forseti/internal/alerts"
 	"github.com/iRavenIO/forseti/internal/documents"
+	"github.com/iRavenIO/forseti/internal/ledger/ledgertest"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
 	"github.com/iRavenIO/odin/pkg/ids"
@@ -40,7 +41,7 @@ func (s *setup) copyAt(t *testing.T, service string, now clock.Clock) *program {
 // copyFor is such a copy with a base address of the test.
 func (s *setup) copyFor(t *testing.T, service string, now clock.Clock, base string) *program {
 	t.Helper()
-	p := &program{service: service, db: s.db, cache: s.stack.Cache(), queue: s.stack.Queue(), sealer: s.sealer(t, service), clock: now,
+	p := &program{service: service, told: &ledgertest.Book{}, db: s.db, cache: s.stack.Cache(), queue: s.stack.Queue(), sealer: s.sealer(t, service), clock: now,
 		boot: boot{baseURL: base, tenant: s.stack.Tenant}}
 	p.connect()
 	require.True(t, p.openHeads(t.Context()))

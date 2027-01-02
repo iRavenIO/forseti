@@ -188,7 +188,7 @@ func installed(t *testing.T, a *api) (in *installation, owner string) {
 	made := in.browser().post(t, "install/first-owner", "", 201, map[string]any{"setup_code": code, "email": email, "password": in.password, "display_name": "Owner"})
 	a.forget(t, made.text("user"))
 	// Odin says so after the first owner.
-	setEntry(t, a.cache, entry, install.Published{State: install.State{Form: install.Form, State: install.Installed, Tenant: a.stack.Tenant}})
+	setEntry(t, a.cache, entry, install.Published{State: install.State{Form: install.Form, State: install.Installed, Version: "0.0.0", Tenant: a.stack.Tenant}})
 	return in, in.signIn(t, email)
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/iRavenIO/forseti/envelope"
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/effective"
+	"github.com/iRavenIO/forseti/internal/ledger/ledgertest"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/httpx"
 	"github.com/iRavenIO/odin/pkg/ids"
@@ -300,7 +301,7 @@ func TestAnswer_NothingIsSignedWithoutTheRecord(t *testing.T) {
 
 func TestAnswer_BeforeTheFirstKey(t *testing.T) {
 	a := serveAnswers(t)
-	p := &program{service: answering, db: a.db, cache: a.cache, queue: a.stack.Queue(), clock: a.now, settings: root.Settings(),
+	p := &program{service: answering, told: &ledgertest.Book{}, db: a.db, cache: a.cache, queue: a.stack.Queue(), clock: a.now, settings: root.Settings(),
 		install: install.NewReader(a.cache, a.now), boot: boot{baseURL: a.issuer.Base, tenant: a.stack.Tenant}}
 	p.connect()
 	web := httptest.NewServer(p.router().Public())

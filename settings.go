@@ -5,6 +5,7 @@ import (
 	"embed"
 
 	"github.com/iRavenIO/odin/pkg/settings"
+	"github.com/iRavenIO/vor/tell"
 )
 
 // Migrations is here because an embedded folder must lie below the file that embeds it.
@@ -25,5 +26,6 @@ func Settings() *settings.Set {
 		number("forseti.effective.wait_seconds", 25, 1, 50),
 		number("forseti.effective.waiters", 5000, 100, 50000),
 		number("forseti.documents.max_kib", 64, 1, 256),
+		number("forseti.ledger.waiting", tell.Most, 1000, 1000000),
 	})
 }

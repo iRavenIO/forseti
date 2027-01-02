@@ -34,12 +34,20 @@ type Reads interface {
 	Layers(ctx context.Context, state rq.Stmt, kind string, groups []string) (epoch, seq int64, all []domain.Layer, found bool, err error)
 }
 
+// Signer signs an answer, or says with which key it would. *keeper.Keeper is one.
+type Signer interface {
+	ReadState(name string) (rq.Stmt, error)
+	Kid(ctx context.Context, name string, epoch, seq int64) (string, error)
+	Sign(ctx context.Context, typ string, d keeper.Document, epoch, seq int64) ([]byte, error)
+}
+
 // Answers gives each caller the documents that hold for that caller, merged and signed.
 type Answers struct {
-	Keys  *Keys
-	Store Reads
-	Cache cache.Client
-	Clock clock.Clock
+	// Signer is the open signing key, or nil before it is open.
+	Signer func() Signer
+	Store  Reads
+	Cache  cache.Client
+	Clock  clock.Clock
 	// Hours is how long an answer lives now.
 	Hours func() int64
 	// Conflict is told when a person gets no answer because two documents conflict. again asks whether they still do.
@@ -77,7 +85,18 @@ func (a *Answers) answer(w http.ResponseWriter, r *http.Request) error {
 		life := time.Duration(hours) * time.Hour
 		// The life is a part of the state: an answer that was made for a shorter one ends before half of the new one is over.
 		of := append(slices.Clone(groups), "hours:"+strconv.FormatInt(hours, 10))
-		s, err := a.sign(ctx, kind, c.User, groups, life)
+		// A 304 names the tag that the client has: a new one would name a later time than the answer that the client holds.
+		held := ""
+		holds := func(s signedAnswer) bool {
+			for tag := range strings.SplitSeq(strings.Join(r.Header.Values("If-None-Match"), ","), ",") {
+				if signed.NotModified(tag, s.at, life, s.kid, s.epoch, s.seq, of) {
+					held = strings.TrimPrefix(strings.TrimSpace(tag), "W/")
+					return true
+				}
+			}
+			return false
+		}
+		s, err := a.sign(ctx, kind, c.User, groups, life, holds)
 		if err == nil || errs.Is(err, "policy_conflict") {
 			a.Seen(ctx, kind, groups)
 		}
@@ -86,15 +105,6 @@ func (a *Answers) answer(w http.ResponseWriter, r *http.Request) error {
 		}
 		h.Set("Cache-Control", "private, no-cache")
 		h.Set("Vary", "Authorization, Odin-User")
-		// The answer was made all the same, so a 304 has passed every check that a full answer passes. It names the tag that
-		// the client has: a new one would name a later time than the answer that the client holds.
-		held := ""
-		for tag := range strings.SplitSeq(strings.Join(r.Header.Values("If-None-Match"), ","), ",") {
-			if signed.NotModified(tag, s.at, life, s.kid, s.epoch, s.seq, of) {
-				held = strings.TrimPrefix(strings.TrimSpace(tag), "W/")
-				break
-			}
-		}
 		if held == "" {
 			h.Set("ETag", signed.ETag(s.kid, s.epoch, s.seq, of, s.at.Unix()))
 			h.Set("Content-Type", "application/json")
@@ -103,7 +113,6 @@ func (a *Answers) answer(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 		if wait > 0 {
-			s.document = nil
 			end, waited := a.Waits.Hold(ctx, c.User, s.epoch, s.seq, wait)
 			wait = 0
 			if waited {
@@ -131,9 +140,11 @@ type signedAnswer struct {
 	at         time.Time
 }
 
-// sign reads what holds for a person and signs it with the epoch and the seq that were read with it.
-func (a *Answers) sign(ctx context.Context, kind, person string, groups []string, life time.Duration) (signedAnswer, error) {
-	opened := a.Keys.keeper.Load()
+// sign reads what holds for a person and signs it with the epoch and the seq that were read with it. When holds says that the
+// client has that answer already, nothing is signed and there is no document. Every check of a full answer was made all the
+// same.
+func (a *Answers) sign(ctx context.Context, kind, person string, groups []string, life time.Duration, holds func(signedAnswer) bool) (signedAnswer, error) {
+	opened := a.Signer()
 	if opened == nil {
 		return signedAnswer{}, errs.New("policy_not_ready")
 	}
@@ -150,33 +161,39 @@ func (a *Answers) sign(ctx context.Context, kind, person string, groups []string
 			// There was an epoch when the key was opened, so the database has lost it.
 			return signedAnswer{}, errs.New("policy_behind")
 		}
-		now := a.Clock.Now()
-		seal := func(body []byte) ([]byte, error) {
-			return opened.Sign(ctx, envelope.Type, keeper.Document{Subject: person, Name: kind, IssuedAt: now.Unix(),
-				Expires: now.Add(life).Unix(), Body: body}, epoch, seq)
-		}
-		body, conflict := a.body(groups, layers)
-		if conflict != nil {
-			// Whether the store is behind comes before what stands in it.
-			body = []byte("{}")
-		}
-		document, err := seal(body)
+		// Whether the store is behind comes before what stands in it.
+		kid, err := opened.Kid(ctx, kind, epoch, seq)
 		if errors.Is(err, keeper.ErrEpoch) {
 			continue
 		}
 		if err != nil {
 			return signedAnswer{}, unsigned(err)
 		}
-		if conflict != nil {
-			if errs.Is(conflict, "policy_conflict") {
+		body, err := a.body(groups, layers)
+		if err != nil {
+			if errs.Is(err, "policy_conflict") {
 				a.Conflict(ctx, kind, func(ctx context.Context) (*domain.Conflict, error) {
 					return InConflict(ctx, a.Store, &a.parsed, state, kind, groups)
 				})
 			}
-			return signedAnswer{}, conflict
+			return signedAnswer{}, err
 		}
-		kid, err := signerOf(document)
-		return signedAnswer{document, kid, epoch, seq, now}, err
+		now := a.Clock.Now()
+		out := signedAnswer{kid: kid, epoch: epoch, seq: seq, at: now}
+		if holds(out) {
+			return out, nil
+		}
+		out.document, err = opened.Sign(ctx, envelope.Type, keeper.Document{Subject: person, Name: kind, IssuedAt: now.Unix(),
+			Expires: now.Add(life).Unix(), Body: body}, epoch, seq)
+		if errors.Is(err, keeper.ErrEpoch) {
+			continue
+		}
+		if err != nil {
+			return signedAnswer{}, unsigned(err)
+		}
+		// The key may have changed since it was named, and the ETag has to name the one that signed.
+		out.kid, err = signerOf(out.document)
+		return out, err
 	}
 	return signedAnswer{}, errs.New("policy_not_ready")
 }

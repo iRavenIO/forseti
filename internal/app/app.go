@@ -147,6 +147,7 @@ type program struct {
 	clock    clock.Clock
 	keys     effective.Keys
 	reads    effective.Reads
+	signer   func() effective.Signer
 	waits    effective.Waits
 	reader   atomic.Pointer[keeper.Reader]
 	behind   alerts.Standing
@@ -189,7 +190,7 @@ func (p *program) connect() {
 	p.behind = alerts.Standing{Alerts: alerts.Alerts{Queue: p.queue}, Key: storeBehind}
 	p.book.Table, p.book.Alerts, p.book.Clock = p.store(), alerts.Alerts{Queue: p.queue}, p.clock
 	p.keys.Store, p.keys.Queue, p.keys.Clock = p.store(), p.queue, p.clock
-	p.reads = p.store()
+	p.reads, p.signer = p.store(), p.keys.Signer
 	p.waits.Cache, p.waits.Clock = p.cache, p.clock
 	p.waits.Most = func() int64 { return p.settings.Int("forseti.effective.waiters") }
 }
@@ -397,7 +398,7 @@ func (p *program) router() *authz.Router {
 	}
 	if p.service == answering {
 		p.keys.Routes(rt)
-		answers := &effective.Answers{Keys: &p.keys, Store: p.reads, Cache: p.cache, Clock: p.clock,
+		answers := &effective.Answers{Signer: p.signer, Store: p.reads, Cache: p.cache, Clock: p.clock,
 			Hours: func() int64 { return p.settings.Int("forseti.effective.hours") }, Conflict: p.book.Found,
 			Waits: &p.waits, WaitSeconds: func() int64 { return p.settings.Int("forseti.effective.wait_seconds") },
 			Seen: (&sets.Seen{Table: p.store(), Clock: p.clock}).Note}

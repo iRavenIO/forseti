@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"github.com/iRavenIO/odin/pkg/install"
 	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/signed"
+	"github.com/iRavenIO/odin/pkg/signed/keeper"
 	"github.com/iRavenIO/odin/pkg/testkit"
 )
 
@@ -368,14 +370,44 @@ func TestAnswer_ANewEpochBeforeTheSignature(t *testing.T) {
 	require.EqualValues(t, 2, opened.Epoch)
 }
 
+// signs counts the signatures.
+type signs struct {
+	effective.Signer
+	n *atomic.Int64
+}
+
+func (s signs) Sign(ctx context.Context, typ string, d keeper.Document, epoch, seq int64) ([]byte, error) {
+	s.n.Add(1)
+	return s.Signer.Sign(ctx, typ, d, epoch, seq)
+}
+
+// counted is the same service, with the number of answers that it signed.
+func (a *answers) counted(t *testing.T) (*api, *atomic.Int64) {
+	t.Helper()
+	n, signer := new(atomic.Int64), a.p.signer
+	a.p.signer = func() effective.Signer { return signs{signer(), n} }
+	web := httptest.NewServer(a.p.router().Public())
+	t.Cleanup(web.Close)
+	return &api{setup: a.setup, issuer: a.issuer, cache: a.cache, base: web.URL}, n
+}
+
 func TestAnswer_NotModified(t *testing.T) {
 	a := serveAnswers(t)
+	service, count := a.counted(t)
 	group := ids.New("grp")
 	person := ids.New("usr")
 	token := func(groups ...string) string {
 		return a.issuer.Token(t, map[string]any{"sub": person, "groups": groups})
 	}
-	ask := func(token, tag string) answer { return a.call(t, "GET", theAnswer, token, "", "If-None-Match", tag) }
+	ask := func(token, tag string) answer {
+		before := count.Load()
+		got := service.call(t, "GET", theAnswer, token, "", "If-None-Match", tag)
+		if got.status == 200 {
+			before++
+		}
+		require.Equal(t, before, count.Load(), "only a full answer is signed")
+		return got
+	}
 	got, _ := a.get(t, token(), person)
 	tag := got.header.Get("ETag")
 	require.NotEmpty(t, tag)
@@ -415,7 +447,7 @@ func TestAnswer_ALongerLifeIsAnotherAnswer(t *testing.T) {
 	hours := int64(24)
 	rt := authz.NewRouter(authz.Deps{Limits: httpx.Limits{Product: product, Cache: a.cache, Clock: a.now}, BaseURL: a.issuer.Base,
 		InstallState: a.p.install.Phase, Verifier: a.issuer.Verifier()})
-	(&effective.Answers{Keys: &a.p.keys, Store: a.p.reads, Cache: a.cache, Clock: a.now, Hours: func() int64 { return hours },
+	(&effective.Answers{Signer: a.p.keys.Signer, Store: a.p.reads, Cache: a.cache, Clock: a.now, Hours: func() int64 { return hours },
 		Seen: func(context.Context, string, []string) {}}).Routes(rt)
 	web := httptest.NewServer(rt.Public())
 	defer web.Close()

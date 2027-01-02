@@ -61,8 +61,11 @@ type Conflict struct {
 // scope whose group is there. All blocks count, as if each applied. It works in pairs: InSets finds what three documents only
 // together cannot agree on. A document that conflicts with itself is not compared with the others.
 func Conflicts(next Document, live []Document) ([]Conflict, error) {
-	out, err := pair(next, Document{})
+	out, err := alone(next)
 	if err != nil || len(out) > 0 {
+		return out, err
+	}
+	if out, err = pair(next, Document{}); err != nil || len(out) > 0 {
 		return out, err
 	}
 	out = []Conflict{}
@@ -76,6 +79,36 @@ func Conflicts(next Document, live []Document) ([]Conflict, error) {
 			return nil, err
 		}
 		out = append(out, all...)
+	}
+	return out, nil
+}
+
+// alone finds where the base or a block forces a value that its own limit refuses. It can do so by a profile, which the reader of
+// a policy does not judge, and then no run can start at a place.
+func alone(next Document) (out []Conflict, err error) {
+	one := func(p *policy.Policy, block string) error {
+		meant, err := Meant(p)
+		if err != nil {
+			return err
+		}
+		for _, limit := range meant.Limits {
+			s, forced := SettingOf(meant.Force, limit.Key())
+			if forced && s.Value.Kind() != policy.List && !limit.Allows(s.Value) {
+				out = append(out, Conflict{Key: Allow + "." + s.Key, Reason: "the document itself forces " + shown(s.Value) + ", which this limit refuses",
+					With: Other{next.Scope, p.ID(), p.Version()}, Block: block})
+			}
+		}
+		return nil
+	}
+	if next.Policy != nil {
+		if err := one(next.Policy, ""); err != nil {
+			return nil, err
+		}
+	}
+	for _, b := range next.Blocks {
+		if err := one(b.Policy, b.Policy.ID()); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

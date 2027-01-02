@@ -1,0 +1,41 @@
+no layer opens what another closed
+heimdall: a user in two groups
+heimdall: a user in no group
+heimdall: another application with the scope
+heimdall: another application without the scope
+heimdall: a key of a user
+heimdall: a key that names a user
+a person in the group is refused and told the rule, and one outside is allowed
+nothing held
+an answer from before a document got stricter, on a cluster
+a lower seq
+a wrong signature
+a wrong person
+a wrong kind
+a wrong issuer
+a wrong digest of a layer
+the same seq with an older time
+a layer that was held before is missing
+a layer or the record with the id of the place's own document
+a person's document with the id of a layer and a huge version
+two documents that cannot hold together
+the record removed, and a database below it
+no document for the person
+no answer, and one is held that has not expired
+a decision needs no network
+the held answer expired, on a cluster
+the held answer expired, on a device
+every refusal names the exact rule
+a save in conflict is refused, and a withdrawal lists every key that goes
+a save that stops a set of groups needs the owner
+a new epoch because the key was changed
+a new epoch because the key or the store was stolen
+a new epoch because the key or the store was lost
+a new epoch because the key or the store was restored
+a device that is epochs behind comes back in one fetch
+a block whose condition is true
+a block whose fact is missing or comes from a place that may not give it
+a block whose condition is false
+a document is tightened while the client waits
+ten blocks at once open nothing
+a base that forces a value and a block that allows less

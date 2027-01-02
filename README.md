@@ -319,9 +319,12 @@ A layer can have a condition. Such a layer is a block: it takes part only when i
 make check
 make test
 make itest
+make proof
 ```
 
 `make test` needs nothing else. `make itest` needs the development stack, with no tables of Forseti, Heimdall or Odin in it: the tests make them and remove them. One test makes its groups in the program `heimdall` and needs a clone of [`heimdall`](https://github.com/iRavenIO/heimdall) beside `odin`.
+
+`make proof` needs the same stack and the same clone. It shows that Forseti can be used alone, and that no failure reads as "yes". Both services run as programs, and [`cmd/forseti-proof`](cmd/forseti-proof) plays the place: it fetches the answer of a person, checks it, merges it with its own document, and says whether a value is allowed. Then an answer is missing, wrong, old or in conflict, in every way that [`test/proof/cases.txt`](test/proof/cases.txt) lists. The proof prints one line for each case and ends with `proof: passed`. A case that does not hold, or does not run, is named.
 
 ## Part of Odin
 

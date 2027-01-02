@@ -30,8 +30,20 @@ func named(id, version, rest string) string {
 	return "schema: 1\nkind: Policy\nid: " + id + "\nversion: " + version + "\n" + rest
 }
 
-// heimdall runs the program heimdall, which is cloned beside odin, and gives a function that calls its routes of the groups.
+// heimdall runs the program heimdall, and gives a function that calls its routes of the groups.
 func (a *api) heimdall(t *testing.T) func(method, path, body string) answer {
+	t.Helper()
+	other := a.runHeimdall(t, a.issuer.Base)("members")
+	key := a.issuer.Key(t, "heimdall.groups.write")
+	t.Cleanup(func() { require.NoError(t, a.cache.Del(context.Background(), testkit.KeyEntry(key))) })
+	return func(method, path, body string) answer {
+		return other.call(t, method, "/heimdall/v1/groups"+path, key, body, "Content-Type", "application/json")
+	}
+}
+
+// runHeimdall makes the tables of the program heimdall, which is cloned beside odin, and gives a function that runs one of its
+// services. base is the address that its tokens name.
+func (a *api) runHeimdall(t *testing.T, base string) func(service string) *api {
 	t.Helper()
 	source := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(a.stack.KeyServiceTokenFile()))), "heimdall")
 	if _, err := os.Stat(filepath.Join(source, "cmd", "heimdall")); err != nil {
@@ -46,7 +58,7 @@ func (a *api) heimdall(t *testing.T) func(method, path, body string) answer {
 	build.Dir = source
 	out, err := build.CombinedOutput()
 	require.NoError(t, err, string(out))
-	env := append(slices.Clone(a.env), "ODIN_BASE_URL="+a.issuer.Base, "ODIN_HEIMDALL_DB_URL="+a.stack.Var("ODIN_HEIMDALL_DB_URL"),
+	env := append(slices.Clone(a.env), "ODIN_BASE_URL="+base, "ODIN_HEIMDALL_DB_URL="+a.stack.Var("ODIN_HEIMDALL_DB_URL"),
 		"ODIN_KEYSERVICE_TOKEN_FILE="+a.stack.KeyServiceTokenFile())
 	migrate := exec.Command(program, "migrate")
 	migrate.Env = env
@@ -56,9 +68,15 @@ func (a *api) heimdall(t *testing.T) func(method, path, body string) answer {
 	// This version of heimdall sets the subjects of the shared stream to those it knows. Forseti puts its own back.
 	a.migrate(t)
 
-	key := a.issuer.Key(t, "heimdall.groups.write")
-	t.Cleanup(func() { require.NoError(t, a.cache.Del(context.Background(), testkit.KeyEntry(key))) })
-	r := start(t, program, "members", env)
+	return func(service string) *api {
+		t.Helper()
+		return a.runService(t, program, service, env)
+	}
+}
+
+func (a *api) runService(t *testing.T, program, service string, env []string) *api {
+	t.Helper()
+	r := start(t, program, service, env)
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
@@ -80,10 +98,7 @@ func (a *api) heimdall(t *testing.T) func(method, path, body string) answer {
 		_ = got.Body.Close()
 		return got.StatusCode == http.StatusOK
 	})
-	other := &api{setup: a.setup, base: "http://" + r.public}
-	return func(method, path, body string) answer {
-		return other.call(t, method, "/heimdall/v1/groups"+path, key, body, "Content-Type", "application/json")
-	}
+	return &api{setup: a.setup, cache: a.cache, base: "http://" + r.public}
 }
 
 // until asks again and again. It has no limit of its own, so a slow machine fails nothing.

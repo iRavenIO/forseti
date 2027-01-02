@@ -48,7 +48,7 @@ jobs:
           git clone -q https://github.com/iRavenIO/odin ../odin
           git -C ../odin checkout -q "${version##*-}"
           ../odin/dev/up.sh
-      # The groups of the tests are made in the program heimdall.
+      # The groups of the tests are made in the program heimdall, and the users, the application and the keys of the proof.
       - name: Fetch heimdall
         run: |
           git clone -q https://github.com/iRavenIO/heimdall ../heimdall
@@ -59,6 +59,7 @@ jobs:
         run: |
           make itest 2>&1 | tee ../itest.log
           if grep -e '--- SKIP' ../itest.log; then exit 1; fi
+      - run: make proof
       - name: What the stack said
         if: failure()
         run: docker compose -f ../odin/dev/compose.yaml logs --tail 200

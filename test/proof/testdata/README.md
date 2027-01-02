@@ -1,0 +1,1 @@
+`merge.json` is the public list of merges of `go/policy`, from `tests/fixtures/policy-vectors/merge` of [iRavenIO/aviary](https://github.com/iRavenIO/aviary) at the commit that `go.mod` names. Copy it again when that commit changes.

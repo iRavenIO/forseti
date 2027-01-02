@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/iRavenIO/forseti/internal/effective"
+	"github.com/iRavenIO/forseti/internal/ledger/ledgertest"
 	"github.com/iRavenIO/odin/pkg/cache"
 	"github.com/iRavenIO/odin/pkg/clock"
 	"github.com/iRavenIO/odin/pkg/ids"
@@ -170,7 +171,7 @@ func TestKeys_OnlyOneServiceCanOpenThem(t *testing.T) {
 func TestKeys_AFailedFirstOpenIsTriedAgain(t *testing.T) {
 	s := prepare(t)
 	s.migrate(t)
-	p := &program{service: answering, db: s.db, cache: s.stack.Cache(), sealer: s.sealer(t, keeping), clock: clock.System{},
+	p := &program{service: answering, told: &ledgertest.Book{}, db: s.db, cache: s.stack.Cache(), sealer: s.sealer(t, keeping), clock: clock.System{},
 		boot: boot{baseURL: s.stack.Var("ODIN_BASE_URL"), tenant: s.stack.Tenant}}
 	p.connect()
 	// This token may not seal with the key, so none can be made.

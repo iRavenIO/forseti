@@ -10,6 +10,7 @@ import (
 
 	root "github.com/iRavenIO/forseti"
 	_ "github.com/iRavenIO/forseti/internal/domain" // registers the errors
+	"github.com/iRavenIO/forseti/internal/ledger"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/clock"
 	"github.com/iRavenIO/odin/pkg/errs"
@@ -26,6 +27,8 @@ type Keys struct {
 	Store Restores
 	Queue queue.Publisher
 	Clock clock.Clock
+	// Ledger is told of each epoch before it begins, and after.
+	Ledger ledger.Ledger
 
 	keeper atomic.Pointer[keeper.Keeper]
 }

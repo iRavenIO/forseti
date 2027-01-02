@@ -20,6 +20,7 @@ func TestSettings_AWrongValueIsRefused(t *testing.T) {
 		"forseti.effective.hours":        {1, 720, 72},
 		"forseti.effective.wait_seconds": {1, 50, 25},
 		"forseti.effective.waiters":      {100, 50000, 5000},
+		"forseti.ledger.waiting":         {1000, 1000000, 100000},
 		"forseti.documents.max_kib":      {1, 256, 64},
 	}
 	for name, n := range numbers {

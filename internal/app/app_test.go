@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/iRavenIO/odin/pkg/rq"
 )
 
 func TestReadBoot(t *testing.T) {
@@ -28,7 +30,9 @@ func TestReadBoot(t *testing.T) {
 
 func TestOpenHeads_AFailureIsNotReadyAndIsTriedAgain(t *testing.T) {
 	for _, service := range Services {
-		p := &program{service: service}
+		db, err := rq.Open("http://127.0.0.1:1")
+		require.NoError(t, err)
+		p := &program{service: service, db: db}
 		require.False(t, p.openHeads(t.Context()))
 		require.False(t, p.openHeads(t.Context()))
 	}

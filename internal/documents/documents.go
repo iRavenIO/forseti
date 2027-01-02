@@ -17,6 +17,7 @@ import (
 	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/groups"
+	"github.com/iRavenIO/forseti/internal/ledger"
 	"github.com/iRavenIO/forseti/internal/parsed"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/credential"
@@ -63,6 +64,9 @@ type Service struct {
 	Conflict func(ctx context.Context, state int64, found []domain.Conflict)
 	// Overridden is told of a save that the owner made although it stops people, and of who the owner is.
 	Overridden func(ctx context.Context, state int64, found []domain.Conflict, by string, sets int64)
+
+	// Ledger is told of each version before it is stored, and after.
+	Ledger ledger.Ledger
 
 	parsed    parsed.Documents
 	conflicts conflicts
@@ -393,7 +397,7 @@ func (s *Service) save(ctx context.Context, v domain.Version, from int64, w writ
 		if jump && !w.accepts(acceptJump) {
 			return v, used, errs.New("version_jump", map[string]any{"version": v.Version, "highest": highest})
 		}
-		stored, err := s.Store.Save(ctx, v, from, state, bump)
+		stored, err := s.Ledger.Saved(ctx, v, func() (bool, error) { return s.Store.Save(ctx, v, from, state, bump) })
 		if err != nil {
 			return v, used, err
 		}

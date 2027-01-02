@@ -1,6 +1,7 @@
 package documents
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/iRavenIO/aviary/go/policy"
 	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/forseti/internal/parsed"
 	"github.com/iRavenIO/forseti/internal/sets"
 	"github.com/iRavenIO/odin/pkg/authz"
 	"github.com/iRavenIO/odin/pkg/credential"
@@ -21,9 +23,19 @@ import (
 // mostConflicts is how many conflicts are told. One document can conflict on many keys with every group.
 const mostConflicts = 100
 
+// documentOf gives a version as the checks take it.
+func documentOf(v domain.Version) (check.Document, error) {
+	whole, err := parsed.Parse(v.Bytes)
+	if err != nil {
+		return check.Document{}, err
+	}
+	return check.Document{Scope: v.Scope, ID: whole.Base.ID(), Version: whole.Base.Version(), Actor: v.Actor, Policy: whole.Base, Blocks: whole.Blocks}, nil
+}
+
 // live reads all live documents of a kind, with a state of the documents that is not later than they are. The document of a
-// removed group is not parsed, nor the one of the scope that is about to be replaced, if one is named: a document that cannot
-// be read any more must not stand in the way of the save that replaces it.
+// removed group counts for its ids only, so it may be one that cannot be read. The one of the scope that is about to be
+// replaced, if one is named, is not parsed: a document that cannot be read any more must not stand in the way of the save that
+// replaces it.
 func (s *Service) live(ctx context.Context, kind, replaced string) ([]domain.Version, []check.Document, int64, error) {
 	all, state, err := s.Store.LiveBytes(ctx, kind)
 	if err != nil {
@@ -32,9 +44,13 @@ func (s *Service) live(ctx context.Context, kind, replaced string) ([]domain.Ver
 	var out []check.Document
 	for _, v := range all {
 		d := check.Document{Scope: v.Scope, ID: v.ID, Version: v.Version, Actor: v.Actor, Gone: v.Gone}
-		if !v.Gone && v.Scope != replaced {
-			if d.Policy, err = s.parsed.Read(domain.Layer{Scope: v.Scope, ID: v.ID, SHA384: v.SHA384, Version: v.Version, Bytes: v.Bytes}); err != nil {
+		if v.Scope != replaced {
+			whole, err := s.parsed.Whole(domain.Layer{Scope: v.Scope, ID: v.ID, SHA384: v.SHA384, Version: v.Version, Bytes: v.Bytes})
+			if err != nil && !v.Gone {
 				return nil, nil, 0, err
+			}
+			if err == nil {
+				d.Policy, d.Blocks = whole.Base, whole.Blocks
 			}
 		}
 		out = append(out, d)
@@ -77,7 +93,8 @@ func (s *Service) checkOnly(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	out.Warnings = v.Warnings
-	next, err := policy.Read(b)
+	v.Scope = scope
+	next, err := documentOf(v)
 	if err != nil {
 		return err
 	}
@@ -85,7 +102,7 @@ func (s *Service) checkOnly(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var now *policy.Policy
+	var now check.Document
 	for _, d := range all {
 		if d.Scope != scope {
 			continue
@@ -93,29 +110,42 @@ func (s *Service) checkOnly(w http.ResponseWriter, r *http.Request) error {
 		if d.Gone {
 			return errs.New("scope_unknown")
 		}
-		now = d.Policy
+		now = d
 	}
-	conflicts, err := check.Conflicts(scope, next, all)
-	if err != nil {
-		return err
-	}
-	if other, taken := check.SameID(scope, next, all); taken {
-		conflicts = append([]check.Conflict{{Key: "id", Reason: "another scope has a document with this id",
-			With: check.Other{Scope: other.Scope, ID: other.ID, Version: other.Version}}}, conflicts...)
-	}
-	out.Conflicts, out.More = bounded(conflicts)
 	seen, left, err := s.Store.SeenSets(r.Context(), kind, scope, sets.Most)
 	if err != nil {
 		return err
 	}
-	hit, err := check.InSets(scope, next, all, seen)
+	faults, err := check.Blocks(next, all, seen)
+	if err != nil {
+		return err
+	}
+	if len(faults) > 0 {
+		out.Faults, out.More = told(faults)
+		return httpx.JSON(w, http.StatusOK, out)
+	}
+	conflicts, err := check.Conflicts(next, all)
+	if err != nil {
+		return err
+	}
+	if other, _, taken := check.SameID(next, all); taken {
+		conflicts = append([]check.Conflict{{Key: "id", Reason: "another scope has a document with this id",
+			With: check.Other{Scope: other.Scope, ID: other.ID, Version: other.Version}}}, conflicts...)
+	}
+	out.Conflicts, out.More = bounded(conflicts)
+	hit, err := check.InSets(next, all, seen)
 	if err != nil {
 		return err
 	}
 	out.setsShown = shownSets(hit, left, authz.Holds(credential.From(r.Context()), seeSets))
-	if out.Changes, err = check.Changes(now, next); err != nil {
+	if out.Changes, err = check.Changes(now.Policy, next.Policy); err != nil {
 		return err
 	}
+	blocks, err := check.BlockChanges(now.Blocks, next.Blocks)
+	if err != nil {
+		return err
+	}
+	out.Changes = append(out.Changes, blocks...)
 	return httpx.JSON(w, http.StatusOK, out)
 }
 
@@ -211,29 +241,42 @@ type clash struct {
 }
 
 // permitted refuses a document that cannot hold together with a live one. Whoever accepts lets a conflict between two groups
-// pass that no seen set holds together. The owner's override lets every one pass.
+// pass that no seen set holds together. A conflict of a block does not pass so either. The owner's
+// override lets every one pass that is not inside the document itself.
 func (s *Service) permitted(ctx context.Context, v domain.Version, all []check.Document, w writer) (clash, error) {
-	next, err := policy.Read(v.Bytes)
+	next, err := documentOf(v)
 	if err != nil {
 		return clash{}, err
 	}
-	pairs, err := check.Conflicts(v.Scope, next, all)
-	if err != nil {
-		return clash{}, err
+	if other, id, taken := check.SameID(next, all); taken {
+		return clash{}, errs.New("id_taken", map[string]any{"id": id, "scope": other.Scope})
 	}
 	seen, left, err := s.Store.SeenSets(ctx, v.Kind, v.Scope, sets.Most)
 	if err != nil {
 		return clash{}, err
 	}
-	hit, err := check.InSets(v.Scope, next, all, seen)
+	faults, err := check.Blocks(next, all, seen)
+	if err != nil {
+		return clash{}, err
+	}
+	if len(faults) > 0 {
+		return clash{}, refused(string(policy.StepMeaning), faults)
+	}
+	pairs, err := check.Conflicts(next, all)
+	if err != nil {
+		return clash{}, err
+	}
+	hit, err := check.InSets(next, all, seen)
 	if err != nil || len(pairs)+len(hit) == 0 {
 		return clash{left: left}, err
 	}
-	stops := len(hit) != 0
+	// A conflict inside the document itself stops everybody who has it, and nobody can want that.
+	stops, always := len(hit) != 0, false
 	for _, c := range pairs {
-		stops = stops || v.Scope == domain.Installation || c.With.Scope == domain.Installation
+		always = always || c.With.Scope == v.Scope
+		stops = stops || v.Scope == domain.Installation || c.With.Scope == domain.Installation || c.Block != ""
 	}
-	if stops && !w.override || !stops && !w.accepts(acceptConflicts) {
+	if always || stops && !w.override || !stops && !w.accepts(acceptConflicts) {
 		list, more := bounded(pairs)
 		shown := shownSets(hit, left, w.names)
 		return clash{}, errs.New("policy_conflict", map[string]any{"conflicts": list, "more": more, "sets": shown.Sets, "sets_hit": shown.Hit,
@@ -268,7 +311,7 @@ func toTell(v domain.Version, all []check.Document, pairs []check.Conflict, hit 
 	for _, c := range pairs {
 		if !with[c.With.Scope] {
 			with[c.With.Scope] = true
-			add(domain.Conflict{Key: c.Key, Documents: [2]domain.Party{party(check.Other{Scope: v.Scope, ID: v.ID, Version: v.Version}), party(c.With)}})
+			add(domain.Conflict{Key: c.Key, Documents: [2]domain.Party{party(check.Other{Scope: v.Scope, ID: cmp.Or(c.Block, v.ID), Version: v.Version}), party(c.With)}})
 		}
 	}
 	return out

@@ -71,6 +71,11 @@ paths:
         A document that cannot hold together with a live one is `policy_conflict` (409), with `conflicts`, `more`, `sets`, `sets_hit` and
         `sets_left_out` in `details` as the route `check` answers them. The documents of removed groups do not count. `documents_busy` (503) when other
         documents were saved again and again meanwhile: nothing was saved.
+
+        A body may hold up to 20 blocks behind the document: pairs of a condition (`kind: When`, with `zone` and 1 to 8 tests in
+        `all`) and a policy with the same version and its own id, cut by lines that hold only `---`. A block that could loosen
+        is `policy_invalid`. A conflict of a block is refused also with `accept=conflicts`, and one inside the document also
+        with `override=sets`.
       parameters:
         - { name: If-Match, in: header, schema: { type: string }, description: "the live version that was read, as in ETag. Without it `version_required`; another live version is `version_conflict`" }
         - { name: If-None-Match, in: header, schema: { type: string, enum: ["*"] }, description: "`*` in place of If-Match, for the first save" }
@@ -382,21 +387,22 @@ components:
       properties:
         key: { type: string, description: "`id` when another scope has a document with this id" }
         reason: { type: string }
+        block: { type: string, description: The id of the block of the sent document that is the cause. Absent when its base is }
         with:
           type: object
           additionalProperties: false
           required: [scope, id, version]
           properties:
             scope: { type: string }
-            id: { type: string }
+            id: { type: string, description: That of the base or of a block of the live document }
             version: { type: integer, minimum: 1 }
     Change:
       type: object
       additionalProperties: false
       required: [key, part, change]
       properties:
-        key: { type: string }
-        part: { type: string, enum: [force, defaults, allow] }
+        key: { type: string, description: "The id of the block when `part` is `block`" }
+        part: { type: string, enum: [force, defaults, allow, block] }
         change: { type: string, enum: [stricter, looser, new, gone, changed], description: "against the live version of the scope. `changed` when neither is known to be the stricter one" }
     View:
       type: object

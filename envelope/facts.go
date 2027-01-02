@@ -65,6 +65,16 @@ var facts = map[string]about{
 	"repo.labels":  {texts, FromForge, []Place{AtCluster}},
 }
 
+// Vouched says who vouches for a fact of the kind run, and which places give it. It is false for a name that is no fact. The
+// fact place comes from the call of Applying: nobody vouches for it, and every place has it.
+func Vouched(name string) (source Source, places []Place, known bool) {
+	if name == placeFact {
+		return "", []Place{AtCluster, AtDevice}, true
+	}
+	row, known := facts[name]
+	return row.source, slices.Clone(row.places), known
+}
+
 // Fact is something that a place knows, together with who vouches for it. What a run, a project, a prompt or a model says
 // is not a fact, and there is no source for it.
 type Fact struct {

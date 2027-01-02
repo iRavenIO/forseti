@@ -127,7 +127,7 @@ func TestConflicts(t *testing.T) {
 		of(domain.Installation, document(t, "acme", "9", low)),
 	}
 	// Its own live version, a removed group and one that agrees are no conflict.
-	got, err := Conflicts("grp_b", mine, live)
+	got, err := Conflicts(of("grp_b", mine), live)
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 	require.Equal(t, Other{"grp_a", "team-a", 7}, got[0].With)
@@ -135,12 +135,12 @@ func TestConflicts(t *testing.T) {
 	require.Equal(t, "run.vm.cpus", got[0].Key)
 	require.NotEmpty(t, got[0].Reason)
 
-	_, taken := SameID("grp_b", mine, live)
+	_, _, taken := SameID(of("grp_b", mine), live)
 	require.False(t, taken)
-	other, taken := SameID("grp_e", mine, live)
+	other, id, taken := SameID(of("grp_e", mine), live)
 	require.True(t, taken)
-	require.Equal(t, "grp_b", other.Scope)
-	other, taken = SameID("grp_e", document(t, "gone", "2", ""), live)
+	require.Equal(t, [2]string{"grp_b", "mine"}, [2]string{other.Scope, id})
+	other, _, taken = SameID(of("grp_e", document(t, "gone", "2", "")), live)
 	require.True(t, taken)
 	require.Equal(t, "grp_c", other.Scope)
 

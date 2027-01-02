@@ -20,17 +20,16 @@ type SetConflict struct {
 	Documents [2]Other `json:"documents"`
 }
 
-// InSets merges a document of a scope, in each set of groups that holds the scope, with all live documents of that set. It gives
+// InSets merges a document, in each set of groups that holds its scope, with all live documents of that set. It gives
 // the sets in which the document is the reason for a conflict. One that is there without it as well is left out, unless the
 // document has a part in it.
-func InSets(scope string, p *policy.Policy, live []Document, seen []domain.SeenSet) ([]SetConflict, error) {
+func InSets(next Document, live []Document, seen []domain.SeenSet) ([]SetConflict, error) {
 	var others []Document
 	for _, d := range live {
-		if d.Scope != scope && !d.Gone && !same(d.ID, p.ID()) {
+		if _, one := next.shares(d); d.Scope != next.Scope && !d.Gone && !one {
 			others = append(others, d)
 		}
 	}
-	next := Document{Scope: scope, ID: p.ID(), Version: p.Version(), Policy: p}
 	known := map[string]*policy.Conflict{}
 	out := []SetConflict{}
 	for _, s := range seen {
@@ -89,7 +88,7 @@ func nameOf(all []Document) string {
 	return out.String()
 }
 
-// together gives the conflicts of documents that are merged as in an answer.
+// together gives the conflicts of documents that are merged as in an answer. A block may apply at any time, so all of them count.
 func together(all []Document) ([]policy.Conflict, error) {
 	all = slices.Clone(all)
 	slices.SortFunc(all, func(a, b Document) int {
@@ -104,13 +103,65 @@ func together(all []Document) ([]policy.Conflict, error) {
 	var layers []policy.Layer
 	for _, d := range all {
 		layers = append(layers, policy.Layer{Source: source(d.Scope), Policy: d.Policy})
+		for _, b := range d.Blocks {
+			layers = append(layers, policy.Layer{Source: source(d.Scope), Policy: b.Policy})
+		}
 	}
 	_, err := policy.MergeLayers(layers...)
+	return Causes(layers, err)
+}
+
+// Causes gives the conflicts that a merge of these layers ended in, or the error when it is another one. A merge names the base
+// of a scope also where a block made the limit narrow. So with blocks each conflict is looked for again: the first party is the
+// layer that brings it, and the second one the layer that it takes beside that one.
+func Causes(layers []policy.Layer, err error) ([]policy.Conflict, error) {
 	var conflict *policy.ConflictError
-	if errors.As(err, &conflict) {
+	if !errors.As(err, &conflict) {
+		return nil, err
+	}
+	scopes := map[string]bool{}
+	for _, l := range layers {
+		scopes[l.Source] = true
+	}
+	if len(scopes) == len(layers) {
 		return conflict.Conflicts, nil
 	}
-	return nil, err
+	out := slices.Clone(conflict.Conflicts)
+	for i, c := range out {
+		last := brings(layers, c.Path)
+		if last < 0 {
+			continue
+		}
+		// The other layers of its own scope come first, so a conflict inside one document is not laid on another.
+		one := layers[last]
+		rest := slices.Delete(slices.Clone(layers), last, last+1)
+		slices.SortStableFunc(rest, func(a, b policy.Layer) int {
+			return cmp.Compare(btoi(a.Source != one.Source), btoi(b.Source != one.Source))
+		})
+		if second := brings(append([]policy.Layer{one}, rest...), c.Path); second > 0 {
+			out[i].Between = [2]policy.Layer{rest[second-1], one}
+		}
+	}
+	return out, nil
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// brings gives the first layer with which the layers up to it conflict on a key, or -1.
+func brings(layers []policy.Layer, key policy.Path) int {
+	for i := range layers {
+		_, err := policy.MergeLayers(layers[:i+1]...)
+		var conflict *policy.ConflictError
+		if errors.As(err, &conflict) && slices.ContainsFunc(conflict.Conflicts, func(c policy.Conflict) bool { return c.Path.String() == key.String() }) {
+			return i
+		}
+	}
+	return -1
 }
 
 func scopeOf(l policy.Layer) string { return strings.TrimPrefix(l.Source, envelope.GroupSource) }
@@ -141,7 +192,7 @@ func InPairs(live []Document) ([]domain.Conflict, error) {
 	for i, a := range live {
 		for _, b := range live[i+1:] {
 			// Two documents with one id are not merged. SameID finds them.
-			if a.Gone || b.Gone || same(a.ID, b.ID) {
+			if _, one := a.shares(b); a.Gone || b.Gone || one {
 				continue
 			}
 			c, err := Together([]Document{a, b})

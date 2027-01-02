@@ -214,7 +214,7 @@ func TestBench_Waiting(t *testing.T) {
 	before := e.running.resident(t)
 
 	var work sync.WaitGroup
-	var changed, early, refused atomic.Int64
+	var changed, early, refused, failed atomic.Int64
 	var saved atomic.Pointer[time.Time]
 	took := make([]time.Duration, many)
 	var why atomic.Value
@@ -225,9 +225,13 @@ func TestBench_Waiting(t *testing.T) {
 		work.Go(func() {
 			time.AfterFunc(20*time.Millisecond, func() { <-slots })
 			got, err := e.ask("GET", theAnswer, tokens[i], "", "If-None-Match", tags[i], "Prefer", "wait=50")
-			// A connection that the machine did not take is no answer of the service.
-			for err != nil && saved.Load() == nil {
-				time.Sleep(50 * time.Millisecond)
+			// Whoever does not wait yet asks again: the machine did not take the connection, the look below held the last place,
+			// or the service failed.
+			for saved.Load() == nil && (err != nil || got.header.Get("Preference-Applied") == "") {
+				if err == nil && got.status >= 500 {
+					failed.Add(1)
+				}
+				time.Sleep(time.Second)
 				got, err = e.ask("GET", theAnswer, tokens[i], "", "If-None-Match", tags[i], "Prefer", "wait=50")
 			}
 			switch at := saved.Load(); {
@@ -247,6 +251,8 @@ func TestBench_Waiting(t *testing.T) {
 	tag := e.call(t, "GET", theAnswer, other, "").header.Get("ETag")
 	for e.call(t, "GET", theAnswer, other, "", "If-None-Match", tag, "Prefer", "wait=1").header.Get("Preference-Applied") != "" {
 		require.Zero(t, early.Load(), "a request did not wait: %v", why.Load())
+		// The place stays free for this long, for the client that lost it.
+		time.Sleep(time.Second)
 	}
 	holds := e.running.resident(t)
 	now := time.Now()
@@ -254,6 +260,7 @@ func TestBench_Waiting(t *testing.T) {
 	d.put(t, admin, theDocument, 1, text(2, ""))
 	work.Wait()
 	require.Zero(t, early.Load())
+	row("5,000 clients begin to wait within about 2 seconds: errors of the service", "0", strconv.FormatInt(failed.Load(), 10), "")
 	row("5,000 waiting requests on one copy: memory held, and the whole program with them", "under 200 MiB",
 		fmt.Sprintf("%.0f MiB", holds-before), fmt.Sprintf("%.0f MiB", holds))
 	took = took[:changed.Load()]

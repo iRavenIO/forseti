@@ -24,7 +24,8 @@ trap 'rm -f "$said"' EXIT
 rows() {
 	if ! "$@" >"$said" 2>&1; then
 		grep '^| ' "$said" || true
-		tail -c 4000 "$said" >&2
+		# The lines that begin with a brace are the log of the service.
+		grep -v '^{' "$said" | tail -n 60 >&2
 		exit 1
 	fi
 	grep '^| ' "$said"

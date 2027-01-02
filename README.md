@@ -65,6 +65,29 @@ Until `effective` has made the first key there is no key and no published record
 - `layers` has the base of the installation and its blocks, then those of each group. A block has its condition in `when`.
 - `merged` is for display. `limits` in it is a list, because one key can have two. The conditions in `blocks` may narrow it further.
 
+### To hear of a change in seconds
+
+Send the same request with `If-None-Match` and `Prefer: wait=25`. When nothing changed, the service holds the request until something does. There is no channel on which anybody could send something.
+
+| The wait ends with | When | The client |
+|---|---|---|
+| `200` and a new answer | A document or the signing key changed | takes it and asks again |
+| `412 credential_stale` | The groups of this user changed, so the credential is old | renews the credential and asks again |
+| `304` | The time is over, or the service stops | asks again |
+
+- A held request answers with `Preference-Applied: wait`. Without that header it was not held.
+- The time is the smaller of what the client asks and `forseti.effective.wait_seconds`. Keep it below the time after which your proxy cuts a quiet request, which is often 30 seconds. Nothing is sent while a request is held.
+- One copy holds at most `forseti.effective.waiters` requests, and 4 of one user. Above that it answers at once.
+- A held request counts once for the 60 in a minute.
+- After a change the answers go out over some time: a second for each 1,000 that wait, 5 seconds at most.
+- A change of groups that comes while the client has no request open ends no wait. The next credential has the new groups.
+
+[`envelope.Follow`](envelope/follow.go) does this for a client in Go. A client in another language has to keep these rules:
+
+1. After a cut, after an error, and after a `304` that came sooner than the wait it asked for, wait a random time of 0 to 10 seconds first. So a restart does not bring every client back in one moment.
+2. When three answers in a row come in under a second and without `Preference-Applied`, something on the way lets no request wait. Then ask every 60 seconds, without `Prefer`.
+3. When nothing is reached, keep the answer that you hold.
+
 ### Before and after a save
 
 Send a document to `documents` before you save it. `forseti.documents.read` is enough:
@@ -254,6 +277,8 @@ Settings, changed in Odin:
 | Setting | Least | Most | Default |
 |---|---|---|---|
 | `forseti.effective.hours` | 1 | 720 | 72 |
+| `forseti.effective.wait_seconds` | 1 | 50 | 25 |
+| `forseti.effective.waiters` | 100 | 50,000 | 5,000 |
 | `forseti.documents.max_kib` | 1 | 256 | 64 |
 
 ## For a place that checks an answer
@@ -265,6 +290,7 @@ The Go package [`envelope`](envelope) opens the signed answer. `envelope` itself
 | `Open` | The checked layers of a new answer, on a cluster or on a device |
 | `Held` | On a device: the layers it took last, and since when they are expired |
 | `OpenRecord` | The documents of the installation, for work that no person starts |
+| `Follow` | Each new answer, seconds after a change |
 
 The answer is signed. The published record that `OpenRecord` reads is not: whoever can write the cache can change it, for example say that there is no document, or misspell `when` so that a layer with a condition is read as one without. So let only Odin's services write the cache.
 

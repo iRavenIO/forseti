@@ -180,8 +180,13 @@ paths:
         version of both) and `more`, the count of further conflicts. `policy_behind` (503) while the database holds less than
         what was published, or the published record cannot be read. `policy_not_ready` (503) while there is no signing key
         that opens. `rate_limited` (429) above 60 calls a minute for one user.
+
+        With `Prefer: wait=<seconds>` a request that would be a 304 is held until the answer changes, for at most
+        `forseti.effective.wait_seconds`. `credential_stale` (412) ends the wait when the groups of the user changed: renew the
+        credential and ask again. Above the bounds of a copy or of a user the answer comes at once.
       parameters:
         - { name: If-None-Match, in: header, schema: { type: string }, description: "the ETag of the answer that the caller holds" }
+        - { name: Prefer, in: header, schema: { type: string, example: wait=25 }, description: how many seconds the service may hold the request }
       responses:
         "200":
           description: |
@@ -190,6 +195,7 @@ paths:
             and `blocks`, the layers that may narrow it further. The package `envelope` opens it.
           headers:
             ETag: { schema: { type: string }, description: "the state of the answer and the time it was made" }
+            Preference-Applied: { $ref: "#/components/headers/Preference-Applied" }
           content:
             application/json:
               schema:
@@ -200,7 +206,10 @@ paths:
                   payload: { type: string }
                   protected: { type: string }
                   signature: { type: string }
-        "304": { description: "the answer that the caller holds is the current one, and less than half of its life is over. ETag is the one that the caller sent" }
+        "304":
+          description: "the answer that the caller holds is the current one, and less than half of its life is over. ETag is the one that the caller sent"
+          headers:
+            Preference-Applied: { $ref: "#/components/headers/Preference-Applied" }
         "default": { $ref: "#/components/responses/Error" }
   /forseti/v1/acts/epoch:
     post:
@@ -281,6 +290,7 @@ components:
     Kind: { name: kind, in: path, required: true, schema: { type: string }, description: "`run`; another is `kind_unknown`" }
     Scope: { name: scope, in: path, required: true, schema: { type: string }, description: "`installation`, or the id of a group. A group that Heimdall does not know is `scope_unknown`; while nobody can say which groups there are, the answer is 503" }
   headers:
+    Preference-Applied: { schema: { type: string, enum: [wait] }, description: there when the request was held }
     ETag: { schema: { type: string }, description: the version in quotes }
     Repr-Digest: { schema: { type: string }, description: "the SHA-384 of the bytes, as RFC 9530 writes it" }
   responses:

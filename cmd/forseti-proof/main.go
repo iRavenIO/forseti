@@ -4,6 +4,7 @@
 //
 // It reads one command from each line of its input, and ends each reply with a line that holds only a dot:
 //
+//	state          ask Odin whether there is a policy service
 //	fetch          ask Forseti for a new answer
 //	wait           ask with envelope.Follow until there is another answer
 //	take FILE      open an answer as if Forseti had sent it
@@ -51,11 +52,13 @@ type place struct {
 	// site is the document of the place itself, and own that of the person.
 	site, own *policy.Policy
 	tag       string
-	out       io.Writer
+	// state is what Odin said last. A place that did not ask takes it that there is a policy service.
+	state envelope.State
+	out   io.Writer
 }
 
 func main() {
-	p := &place{now: time.Now, out: os.Stdout, token: os.Getenv("FORSETI_PROOF_TOKEN")}
+	p := &place{state: envelope.StateOn, now: time.Now, out: os.Stdout, token: os.Getenv("FORSETI_PROOF_TOKEN")}
 	if err := p.start(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -144,6 +147,8 @@ func (e elsewhere) RoundTrip(r *http.Request) (*http.Response, error) {
 func (p *place) do(ctx context.Context, line string) error {
 	command, rest, _ := strings.Cut(line, " ")
 	switch command {
+	case "state":
+		return p.askState(ctx)
 	case "fetch":
 		return p.fetch(ctx)
 	case "wait":
@@ -169,6 +174,30 @@ func (p *place) do(ctx context.Context, line string) error {
 		return nil
 	}
 	return errors.New("there is no such command")
+}
+
+// askState asks Odin. A device that had a policy tells the person once that the server has none any more.
+func (p *place) askState(ctx context.Context) error {
+	told := filepath.Join(p.dir, "gone")
+	s := envelope.Service{Base: p.base, HTTP: p.client}
+	if p.onDevice {
+		s.Held = &envelope.HeldBefore{Marks: p.marks, Person: p.person, Kind: p.kind, Gone: func(context.Context) error {
+			if _, err := os.Stat(told); err == nil {
+				return nil
+			}
+			p.say("this server no longer has a policy service")
+			return os.WriteFile(told, []byte(p.now().UTC().Format(time.RFC3339)+"\n"), 0o600)
+		}}
+	}
+	var err error
+	p.state, err = envelope.Enabled(ctx, s)
+	p.say("policy service: %s", p.state)
+	if p.state == envelope.StateOn {
+		if err := os.Remove(told); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return err
 }
 
 func (p *place) expect(ctx context.Context) envelope.Expect {
@@ -288,6 +317,13 @@ func (p *place) held() string { return filepath.Join(p.dir, "answer.json") }
 
 // answer gives what the place holds, checked for this moment.
 func (p *place) answer(ctx context.Context) (envelope.Opened, error) {
+	switch p.state {
+	case envelope.StateOff:
+		// The documents of the place and of the person hold alone.
+		return envelope.Opened{}, nil
+	case envelope.StateUnknown:
+		return envelope.Opened{}, errors.New("nobody knows whether there is a policy service")
+	}
 	if p.onDevice {
 		return envelope.Held(ctx, p.expect(ctx))
 	}

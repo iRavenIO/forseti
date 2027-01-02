@@ -11,10 +11,11 @@ import (
 // What each role may do: owner, admin, developer, reader.
 func TestRoles(t *testing.T) {
 	table := map[string][4]bool{
-		"forseti.documents.read":  {true, true, true, true},
-		"forseti.documents.write": {true, true, false, false},
-		"forseti.effective.view":  {true, true, false, false},
-		"forseti.epoch.start":     {true, false, false, false},
+		"forseti.documents.read":     {true, true, true, true},
+		"forseti.documents.write":    {true, true, false, false},
+		"forseti.effective.view":     {true, true, false, false},
+		"forseti.epoch.start":        {true, false, false, false},
+		"forseti.documents.override": {true, false, false, false},
 	}
 	for permission, holds := range table {
 		for i, role := range []string{"owner", "admin", "developer", "reader"} {

@@ -19,8 +19,9 @@ func (s *Store) Restored(request string, versionsAbove, epochAbove, at int64) []
 			Args: []any{versionsAbove, s.Tenant}},
 		{SQL: "INSERT INTO forseti_restored (request, versions_above, epoch_above, tenant_id) VALUES (?, ?, ?, ?)",
 			Args: []any{request, versionsAbove, epochAbove, s.Tenant}},
-		{SQL: "INSERT INTO forseti_alert (key, about, data, step, seen, tenant_id) VALUES (?, '', '{}', 'clear', 0, ?) " +
-			"ON CONFLICT (key, about) DO UPDATE SET step = 'clear', asked_at = 0, seen = 0", Args: []any{alerts.Conflict, s.Tenant}},
+		{SQL: "DELETE FROM forseti_alert WHERE key = ?", Args: []any{alerts.Conflict}},
+		{SQL: "INSERT INTO forseti_alert (key, about, data, step, seen, tenant_id) VALUES (?, '', '{}', 'clear', 0, ?)",
+			Args: []any{alerts.Conflict, s.Tenant}},
 		{SQL: "INSERT INTO forseti_alert (key, about, data, step, ends_at, tenant_id) VALUES (?, ?, '{}', 'raised', ?, ?) ON CONFLICT (key, about) DO NOTHING",
 			Args: []any{alerts.ChangedByKey, "restored " + request, at + alerts.ChangedFor.Milliseconds(), s.Tenant}},
 	}

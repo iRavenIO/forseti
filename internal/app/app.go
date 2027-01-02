@@ -24,6 +24,7 @@ import (
 	"github.com/iRavenIO/forseti/internal/effective"
 	"github.com/iRavenIO/forseti/internal/groups"
 	"github.com/iRavenIO/forseti/internal/head"
+	"github.com/iRavenIO/forseti/internal/sets"
 	"github.com/iRavenIO/forseti/internal/store"
 	"github.com/iRavenIO/forseti/internal/view"
 	"github.com/iRavenIO/odin/pkg/authz"
@@ -355,6 +356,9 @@ func (p *program) pass(ctx context.Context) error {
 		if err := p.book.Pass(ctx, p.keeper().InConflict); err != nil && ctx.Err() == nil {
 			logx.Event(ctx, "alert.pass_failed")
 		}
+		if err := p.store().EndSets(ctx, p.clock.Now().Add(-sets.Keep).UnixMilli()); err != nil && ctx.Err() == nil {
+			logx.Event(ctx, "sets.not_ended", logx.ErrorKind("store"))
+		}
 	}
 	return errors.Join(err, unknown)
 }
@@ -368,7 +372,7 @@ func (p *program) keeper() *documents.Service {
 			MaxBytes: func() int64 { return p.settings.Int("forseti.documents.max_kib") << 10 },
 			Heads:    p.heads,
 			Queue:    p.queue,
-			Conflict: p.book.InConflict,
+			Conflict: p.book.InConflict, Overridden: p.book.Overridden,
 		}
 	})
 	return p.documents
@@ -391,7 +395,8 @@ func (p *program) router() *authz.Router {
 	if p.service == answering {
 		p.keys.Routes(rt)
 		answers := &effective.Answers{Keys: &p.keys, Store: p.reads, Cache: p.cache, Clock: p.clock,
-			Hours: func() int64 { return p.settings.Int("forseti.effective.hours") }, Conflict: p.book.Found}
+			Hours: func() int64 { return p.settings.Int("forseti.effective.hours") }, Conflict: p.book.Found,
+			Seen: (&sets.Seen{Table: p.store(), Clock: p.clock}).Note}
 		answers.Routes(rt)
 	}
 	return rt

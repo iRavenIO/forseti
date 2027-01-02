@@ -4,6 +4,7 @@ package view
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -37,7 +38,7 @@ type Views struct {
 	// State gives the statement that reads the state of a kind, or an error while the database cannot be believed.
 	State func(ctx context.Context, kind string) (rq.Stmt, error)
 	// Conflict is told when two documents conflict. again asks whether they still do.
-	Conflict func(ctx context.Context, kind string, again func(ctx context.Context) (bool, error))
+	Conflict func(ctx context.Context, kind string, again func(ctx context.Context) (*domain.Conflict, error))
 
 	parsed parsed.Documents
 }
@@ -82,9 +83,14 @@ func (s *Views) view(w http.ResponseWriter, r *http.Request) error {
 	}
 	bases, merged, err := effective.Merge(&s.parsed, all)
 	if errs.Is(err, "policy_conflict") {
-		s.Conflict(ctx, kind, func(ctx context.Context) (bool, error) {
+		s.Conflict(ctx, kind, func(ctx context.Context) (*domain.Conflict, error) {
 			return effective.InConflict(ctx, s.Store, &s.parsed, state, kind, of)
 		})
+		c, fault := effective.Between(&s.parsed, all, of)
+		var refused *errs.Error
+		if fault == nil && c != nil && errors.As(err, &refused) {
+			return errs.New("policy_conflict", map[string]any{"key": c.Key, "documents": c.Documents, "groups": of, "more": refused.Details["more"]})
+		}
 	}
 	if err != nil {
 		return err

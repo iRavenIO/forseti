@@ -79,14 +79,21 @@ It saves nothing, and answers:
 |---|---|
 | `faults`, `warnings` | What is wrong with the document. With a fault there are no conflicts and no changes |
 | `conflicts` | Each key on which the document cannot hold together with a live one, and that one's scope, id and version |
+| `sets`, `sets_hit` | The sets of groups that people have and that would get no answer: the groups, the key, the two documents, and `count_day`, the fetches on the last day the set was seen. `sets` is empty for a caller without `forseti.effective.view`, who gets only the number `sets_hit` |
+| `sets_left_out` | How many sets were not looked at. Only the 2,000 that were seen last are |
 | `changes` | Each key that differs from the live version: `stricter`, `looser`, `new`, `gone`, or `changed` when neither is known to be stricter |
 
 - **`gone` in `force` or `allow` loosens:** nothing holds the key any more. A key can stand in two parts, so each change names its `part`.
 - A limit is `stricter` when it allows less than before. Patterns are compared as texts, not by what they match.
-- **The check works in pairs.** Three limits that overlap in pairs and have nothing in common together are not found. They show when a person in all three groups asks for the answer.
+- **The check works in pairs, and in each set of groups that Forseti has seen.** So three limits that overlap in pairs and have nothing in common together are found when somebody is in all three groups.
+- **How Forseti knows the sets.** It keeps no list of members. It learns a set when somebody with it fetches an answer, keeps it without the person, and forgets it 90 days after the last fetch. Each copy writes a set at most once an hour, so `count_day` can be too low.
 - The documents of removed groups do not count.
 
-A save runs the same check. When a document conflicts, it answers `409 policy_conflict` and saves nothing. With `?accept=conflicts` a conflict between the documents of two groups is saved. A person in both groups then gets no answer until one of the documents changes. A conflict with the installation's document is never saved.
+A save runs the same check. When a document conflicts, it answers `409 policy_conflict` and saves nothing.
+
+- **`?accept=conflicts`** saves a conflict between the documents of two groups that nobody is known to have together. Whoever joins both groups later gets no answer until one of the documents changes.
+- **`?override=sets`** saves what would stop people: a conflict in a set of groups that somebody has, or with the installation's document. It needs `forseti.documents.override`, which only the owner has. It is for a rule that cannot wait. Those people get no answer and can start nothing until a document changes. The answer, the version, the event `odin.forseti.document.changed` and the alert say so.
+- **A conflict that no save made** begins when a person joins a second group in the identity service. Forseti finds it at the next fetch of that person. The alert names both documents and who saved each last: one of those two has to change a document. Forseti cannot keep the person at work meanwhile, because nobody can say which of the two values is the stricter one.
 
 **A version only rises, and no route removes one.** So a mistyped number would use up all those below it for good. A save whose version is more than 1,000,000 above the highest one is refused with `409 version_jump`; `?accept=version_jump` confirms it. The first version can be any number, so versions made from a date work. Both words go together: `?accept=conflicts,version_jump`.
 
@@ -107,11 +114,13 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "$D" -H 'If-Match: "9"' -H "Conten
 
 | Alert | Raised | Cleared |
 |---|---|---|
-| `forseti.policy.conflict` | When a conflict was saved with `?accept=conflicts`, when the answer or the view of a person ends in `policy_conflict`, and when two live documents conflict for another reason | When a document has changed, or a group was removed, and no two live documents conflict |
+| `forseti.policy.conflict` | When a conflict was saved with `?accept=conflicts` or `?override=sets`, when the answer or the view of a person ends in `policy_conflict`, and when two live documents conflict for another reason | When a document has changed, or a group was removed, and the live documents hold together again: each two of them, and those of each set of groups |
 | `forseti.store.behind` | When the database holds less than what was published | When it no longer does |
 | `forseti.groups.changed_by_key` | When a key changed the groups of a user. Whoever can do that changes what holds for the user, and touches no document. It names the user and the key | 24 hours after the last such change |
 
-`documents` looks every 60 seconds, so a clear can take a little more than a minute. A conflict of three documents that is still there after another document changed is raised again when a person runs into it. A change by a key that Forseti reads more than a day late raises nothing.
+`forseti.policy.conflict` is raised once for each conflict, for at most 20 at a time. Its data has `conflict_key`, and for each of the two documents `scope_one`, `id_one`, `version_one` and `saved_by_one` (and the same with `_two`). Where a set of groups is known it has `groups`, with at most 40, and `groups_count`. After an override it has `overridden_by` and `sets_hit`. It never names the person who was stopped. The alert that Odin shows leaves out `groups`, and a key with capital letters.
+
+`documents` looks every 60 seconds, so a clear can take a little more than a minute. A change by a key that Forseti reads more than a day late raises nothing.
 
 ### The published record
 

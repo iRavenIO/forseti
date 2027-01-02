@@ -152,9 +152,9 @@ func TestMigrate_ASecondRunChangesNothing(t *testing.T) {
 	s := prepare(t)
 	s.migrate(t)
 	tables, applied := s.tables(t, "forseti"), s.read(t, migrations)
-	require.Equal(t, []string{"forseti_alert", "forseti_document", "forseti_epoch", "forseti_restored", "forseti_schema_migration", "forseti_signing_key",
+	require.Equal(t, []string{"forseti_alert", "forseti_document", "forseti_epoch", "forseti_restored", "forseti_schema_migration", "forseti_seen_set", "forseti_signing_key",
 		"forseti_state", "forseti_version"}, tables)
-	require.Len(t, applied, 4)
+	require.Len(t, applied, 5)
 	s.migrate(t)
 	require.Equal(t, tables, s.tables(t, "forseti"))
 	require.Equal(t, applied, s.read(t, migrations))

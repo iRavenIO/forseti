@@ -1,17 +1,16 @@
 package check
 
 import (
-	"errors"
-
 	"github.com/iRavenIO/aviary/go/policy"
 	"github.com/iRavenIO/forseti/envelope"
-	"github.com/iRavenIO/forseti/internal/domain"
 )
 
 // Document is a live document.
 type Document struct {
 	Scope, ID string
 	Version   int64
+	// Actor saved it last.
+	Actor string
 	// Gone says that the group of the scope was removed.
 	Gone bool
 	// Policy is what was read of it. It may be nil for a document that is gone, and for the one of the scope that is checked.
@@ -33,7 +32,7 @@ type Conflict struct {
 }
 
 // Conflicts merges a document of a scope in a pair with each live document that a person can have together with it: those of
-// every other scope whose group is there. It works in pairs: what three documents only together cannot agree on is not found.
+// every other scope whose group is there. It works in pairs: InSets finds what three documents only together cannot agree on.
 func Conflicts(scope string, p *policy.Policy, live []Document) ([]Conflict, error) {
 	out := []Conflict{}
 	for _, d := range live {
@@ -50,22 +49,14 @@ func Conflicts(scope string, p *policy.Policy, live []Document) ([]Conflict, err
 	return out, nil
 }
 
-// pair merges two documents in the order of an answer, where the installation's comes first.
+// pair merges two documents.
 func pair(scope string, p *policy.Policy, d Document) ([]Conflict, error) {
-	layers := []policy.Layer{{Source: source(scope), Policy: p}, {Source: source(d.Scope), Policy: d.Policy}}
-	if d.Scope == domain.Installation || scope != domain.Installation && d.Scope < scope {
-		layers[0], layers[1] = layers[1], layers[0]
-	}
-	_, err := policy.MergeLayers(layers...)
-	var conflict *policy.ConflictError
-	if err != nil && !errors.As(err, &conflict) {
+	found, err := together([]Document{{Scope: scope, Policy: p}, d})
+	if err != nil {
 		return nil, err
 	}
-	if err == nil {
-		return nil, nil
-	}
 	var out []Conflict
-	for _, c := range conflict.Conflicts {
+	for _, c := range found {
 		out = append(out, Conflict{c.Path.String(), c.Reason, Other{d.Scope, d.ID, d.Version}})
 	}
 	return out, nil
@@ -85,17 +76,4 @@ func SameID(scope string, p *policy.Policy, live []Document) (Document, bool) {
 		}
 	}
 	return Document{}, false
-}
-
-// AnyConflict tells whether two of the live documents conflict.
-func AnyConflict(live []Document) (bool, error) {
-	for i, d := range live {
-		if d.Gone {
-			continue
-		}
-		if all, err := Conflicts(d.Scope, d.Policy, live[i+1:]); err != nil || len(all) > 0 {
-			return err == nil, err
-		}
-	}
-	return false, nil
 }

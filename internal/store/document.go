@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	described = "SELECT v.kind, v.scope, v.version, v.doc_id, v.sha384, v.size, v.warnings, v.actor, v.at, "
+	described = "SELECT v.kind, v.scope, v.version, v.doc_id, v.sha384, v.size, v.warnings, v.actor, v.at, v.overridden, v.sets_hit, "
 	live      = "d.gone FROM forseti_document d JOIN forseti_version v ON v.kind = d.kind AND v.scope = d.scope AND v.version = d.live_version WHERE d.tenant_id = ?"
 	each      = "0 FROM forseti_version v WHERE v.tenant_id = ?"
 )
@@ -24,7 +24,7 @@ func (s *Store) versions(ctx context.Context, withBytes bool, q rq.Stmt) ([]doma
 	for rows.Next() {
 		var v domain.Version
 		var warnings string
-		to := []any{&v.Kind, &v.Scope, &v.Version, &v.ID, &v.SHA384, &v.Size, &warnings, &v.Actor, &v.At, &v.Gone}
+		to := []any{&v.Kind, &v.Scope, &v.Version, &v.ID, &v.SHA384, &v.Size, &warnings, &v.Actor, &v.At, &v.Overridden, &v.SetsHit, &v.Gone}
 		if withBytes {
 			to = slices.Insert(to, len(to)-1, any(&v.Bytes))
 		}
@@ -160,12 +160,12 @@ func (s *Store) Save(ctx context.Context, v domain.Version, read, state int64, b
 	k, c := v.Kind, v.Scope
 	_, err = s.DB.Exec(ctx,
 		// Without a version, when a condition does not hold, the table refuses the row, and so the whole request.
-		rq.Stmt{SQL: "INSERT INTO forseti_version (tenant_id, kind, scope, version, doc_id, sha384, size, bytes, warnings, actor, at) " +
+		rq.Stmt{SQL: "INSERT INTO forseti_version (tenant_id, kind, scope, version, doc_id, sha384, size, bytes, warnings, actor, at, overridden, sets_hit) " +
 			"VALUES (?, ?, ?, (SELECT CASE WHEN " + stateOf + " = ? AND " + liveOf + " = ? AND ? > " + highestOf +
 			" AND NOT EXISTS (SELECT 1 FROM forseti_document WHERE kind = ? AND (scope = ? AND gone = 1 OR scope <> ? AND doc_id = ?)) THEN ? END), " +
-			"?, ?, ?, ?, ?, ?, ?)",
+			"?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			Args: []any{s.Tenant, k, c, k, k, state, k, c, read, v.Version, k, c, k, c, k, c, c, v.ID, v.Version,
-				v.ID, v.SHA384, int64(len(v.Bytes)), v.Bytes, string(warnings), v.Actor, s.Clock.Now().UnixMilli()}},
+				v.ID, v.SHA384, int64(len(v.Bytes)), v.Bytes, string(warnings), v.Actor, s.Clock.Now().UnixMilli(), v.Overridden, v.SetsHit}},
 		rq.Stmt{SQL: "INSERT INTO forseti_document (tenant_id, kind, scope, doc_id, live_version) VALUES (?, ?, ?, ?, ?) " +
 			"ON CONFLICT (kind, scope) DO UPDATE SET doc_id = excluded.doc_id, live_version = excluded.live_version",
 			Args: []any{s.Tenant, k, c, v.ID, v.Version}},

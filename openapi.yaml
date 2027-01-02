@@ -68,13 +68,14 @@ paths:
         higher version that names no key. While the database holds less than what was published, `policy_behind` (503). A 503
         can also come after the version was stored: the same request sent again answers 200. An id that another scope has is
         `id_taken`, also when the group of that scope was removed. A document of a removed group can be read and no longer saved: `scope_unknown`.
-        A document that cannot hold together with a live one is `policy_conflict` (409), with `conflicts` and `more` in `details`
-        as the route `check` answers them. The documents of removed groups do not count. `documents_busy` (503) when other
+        A document that cannot hold together with a live one is `policy_conflict` (409), with `conflicts`, `more`, `sets`, `sets_hit` and
+        `sets_left_out` in `details` as the route `check` answers them. The documents of removed groups do not count. `documents_busy` (503) when other
         documents were saved again and again meanwhile: nothing was saved.
       parameters:
         - { name: If-Match, in: header, schema: { type: string }, description: "the live version that was read, as in ETag. Without it `version_required`; another live version is `version_conflict`" }
         - { name: If-None-Match, in: header, schema: { type: string, enum: ["*"] }, description: "`*` in place of If-Match, for the first save" }
-        - { name: accept, in: query, schema: { type: string, example: "conflicts,version_jump" }, description: "one or both words, separated by a comma. `version_jump` saves a version that is more than 1,000,000 above the highest one. `conflicts` saves although the documents of two groups conflict. A person in both then gets no answer. It never passes a conflict with the installation's document" }
+        - { name: accept, in: query, schema: { type: string, example: "conflicts,version_jump" }, description: "one or both words, separated by a comma. `version_jump` saves a version that is more than 1,000,000 above the highest one. `conflicts` saves although the documents of two groups conflict that nobody is known to have together. A person in both then gets no answer. It never passes a conflict with the installation's document, or one in a set of groups that somebody has" }
+        - { name: override, in: query, schema: { type: string, enum: [sets] }, description: "saves although the document stops people: in a set of groups that somebody has, or beside the installation's document. It needs forseti.documents.override, which only the owner has. Those people get no answer until a document changes" }
       requestBody:
         required: true
         content:
@@ -115,7 +116,8 @@ paths:
       operationId: viewPolicy
       summary: What a person or a set of groups gets, and which document each value comes from. Not signed (forseti.effective.view).
       description: |
-        Give either `user` or `groups`. `policy_conflict` (409) as in the answer for a person. A user whose published record is
+        Give either `user` or `groups`. `policy_conflict` (409) as in the answer for a person, and its
+        `details` also have `groups` and, for each document, the `actor` who saved it last. A user whose published record is
         missing or cannot be read is `store_unavailable` (503): nobody can say which groups that user has. A named group that
         neither exists nor has a document is `scope_unknown`.
       parameters:
@@ -343,13 +345,36 @@ components:
     Checked:
       type: object
       additionalProperties: false
-      required: [faults, warnings, conflicts, changes, more]
+      required: [faults, warnings, conflicts, changes, more, sets, sets_hit, sets_left_out]
       properties:
         faults: { type: array, items: { $ref: "#/components/schemas/Fault" } }
         warnings: { type: array, items: { $ref: "#/components/schemas/Fault" } }
         conflicts: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Conflict" } }
         changes: { type: array, items: { $ref: "#/components/schemas/Change" } }
         more: { type: integer, minimum: 0, description: how many faults or conflicts are left out }
+        sets: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/StoppedSet" }, description: "empty for a caller without forseti.effective.view" }
+        sets_hit: { type: integer, minimum: 0, description: how many sets of groups that people have would get no answer }
+        sets_left_out: { type: integer, minimum: 0, description: "how many sets were not looked at, the oldest ones" }
+    StoppedSet:
+      type: object
+      additionalProperties: false
+      required: [groups, count_day, key, documents]
+      properties:
+        groups: { type: array, items: { type: string } }
+        count_day: { type: integer, minimum: 1, description: the fetches on the last day that the set was seen }
+        key: { type: string }
+        documents:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [scope, id, version]
+            properties:
+              scope: { type: string }
+              id: { type: string }
+              version: { type: integer }
     Conflict:
       type: object
       additionalProperties: false
@@ -428,6 +453,8 @@ components:
         warnings: { type: array, items: { $ref: "#/components/schemas/Fault" } }
         actor: { type: string }
         at: { type: string, format: date-time }
+        override: { type: boolean, description: there when the owner saved it although it stopped people }
+        sets_hit: { type: integer, minimum: 1, description: in how many sets of groups that people had it stopped them }
     Saved:
       type: object
       additionalProperties: false
@@ -439,3 +466,7 @@ components:
         version: { type: integer, minimum: 1 }
         sha384: { type: string }
         warnings: { type: array, items: { $ref: "#/components/schemas/Fault" } }
+        override: { type: boolean, description: there when the save stops people and the owner made it all the same }
+        sets_hit: { type: integer, minimum: 0, description: "with `override`: in how many sets of groups that people have" }
+        message: { type: string, description: "with `override`: what happens to those people" }
+        sets_left_out: { type: integer, minimum: 1, description: there when not every set of groups was looked at }

@@ -128,7 +128,10 @@ func alertsOf(t *testing.T, told func() []queue.Message, key string) (out []stri
 			Data json.RawMessage
 		}
 		require.NoError(t, json.Unmarshal(m.Data, &d))
-		if d.Key == key {
+		if d.Key == key && key == alerts.Conflict && m.Type == "forseti.alert.raised" {
+			require.Contains(t, string(d.Data), `"saved_by_two":"usr_`)
+			out = append(out, raised)
+		} else if d.Key == key {
 			out = append(out, m.Type+" "+string(d.Data))
 		}
 	}
@@ -399,6 +402,7 @@ func TestAlerts_AfterARestore(t *testing.T) {
 func TestAlerts_WhatTheQueueDidNotTakeIsToldByAnotherCopy(t *testing.T) {
 	a := serveAnswers(t)
 	q := testkit.Queue(a.stack.Tenant, a.now)
+	one := []domain.Conflict{{Key: "run.vm.cpus"}}
 	copies := []*alerts.Book{}
 	for range 2 {
 		copies = append(copies, &alerts.Book{Table: a.keeping.store(), Alerts: alerts.Alerts{Queue: q}, Clock: a.now})
@@ -415,7 +419,7 @@ func TestAlerts_WhatTheQueueDidNotTakeIsToldByAnotherCopy(t *testing.T) {
 		}
 	}
 	q.SetDown(true)
-	copies[0].InConflict(t.Context(), 5)
+	copies[0].InConflict(t.Context(), 5, one)
 	q.SetDown(false)
 	// For a minute the other copy takes it that the first one is still telling.
 	require.NoError(t, copies[1].Tell(t.Context()))
@@ -428,7 +432,7 @@ func TestAlerts_WhatTheQueueDidNotTakeIsToldByAnotherCopy(t *testing.T) {
 	a.now.Add(time.Minute)
 	end := func(state int64) {
 		t.Helper()
-		require.NoError(t, a.keeping.store().EndConflict(t.Context(), alerts.Conflict, state))
+		require.NoError(t, a.keeping.store().EndConflicts(t.Context(), alerts.Conflict, state, nil))
 	}
 	end(5)
 	tell()
@@ -438,7 +442,7 @@ func TestAlerts_WhatTheQueueDidNotTakeIsToldByAnotherCopy(t *testing.T) {
 	require.Error(t, copies[0].Tell(t.Context()))
 	q.SetDown(false)
 	// It is found again before the clear was told for sure. Then the raise comes last.
-	copies[1].InConflict(t.Context(), 7)
+	copies[1].InConflict(t.Context(), 7, one)
 	sent(1, 0)
 	a.now.Add(time.Minute)
 	tell()

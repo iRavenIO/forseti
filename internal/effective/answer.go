@@ -13,6 +13,7 @@ import (
 
 	"github.com/iRavenIO/aviary/go/policy"
 	"github.com/iRavenIO/forseti/envelope"
+	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/parsed"
 	"github.com/iRavenIO/odin/pkg/authz"
@@ -42,7 +43,9 @@ type Answers struct {
 	// Hours is how long an answer lives now.
 	Hours func() int64
 	// Conflict is told when a person gets no answer because two documents conflict. again asks whether they still do.
-	Conflict func(ctx context.Context, kind string, again func(ctx context.Context) (bool, error))
+	Conflict func(ctx context.Context, kind string, again func(ctx context.Context) (*domain.Conflict, error))
+	// Seen is told of each fetch with the groups of the person, and of no person.
+	Seen func(ctx context.Context, kind string, groups []string)
 
 	parsed parsed.Documents
 }
@@ -69,6 +72,9 @@ func (a *Answers) answer(w http.ResponseWriter, r *http.Request) error {
 	// The life is a part of the state: an answer that was made for a shorter one ends before half of the new one is over.
 	of := append(slices.Clone(groups), "hours:"+strconv.FormatInt(hours, 10))
 	s, err := a.sign(ctx, kind, c.User, groups, life)
+	if err == nil || errs.Is(err, "policy_conflict") {
+		a.Seen(ctx, kind, groups)
+	}
 	if err != nil {
 		return err
 	}
@@ -136,7 +142,7 @@ func (a *Answers) sign(ctx context.Context, kind, person string, groups []string
 		}
 		if conflict != nil {
 			if errs.Is(conflict, "policy_conflict") {
-				a.Conflict(ctx, kind, func(ctx context.Context) (bool, error) {
+				a.Conflict(ctx, kind, func(ctx context.Context) (*domain.Conflict, error) {
 					return InConflict(ctx, a.Store, &a.parsed, state, kind, groups)
 				})
 			}
@@ -200,21 +206,31 @@ func Merge(read *parsed.Documents, all []domain.Layer) (bases []policy.Layer, me
 	return bases, merged, nil
 }
 
-// InConflict reads the layers of these groups and tells whether they conflict. A conflict that needs a document of a removed
-// group is none: the pass does not look at those either, and would clear at once what is raised for them.
-func InConflict(ctx context.Context, from Reads, read *parsed.Documents, state rq.Stmt, kind string, groups []string) (bool, error) {
+// InConflict reads the layers of these groups and gives the conflict between them, or nil. A conflict that needs a document of a
+// removed group is none: the pass does not look at those either, and would clear at once what is raised for them.
+func InConflict(ctx context.Context, from Reads, read *parsed.Documents, state rq.Stmt, kind string, groups []string) (*domain.Conflict, error) {
 	_, _, all, _, err := from.Layers(ctx, state, kind, groups)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	there := slices.DeleteFunc(all, func(l domain.Layer) bool { return l.Gone })
-	if len(there) < 2 {
-		return false, nil
+	return Between(read, slices.DeleteFunc(all, func(l domain.Layer) bool { return l.Gone }), groups)
+}
+
+// Between gives the first conflict of the layers of these groups with who saved each document last, or nil.
+func Between(read *parsed.Documents, all []domain.Layer, groups []string) (*domain.Conflict, error) {
+	var documents []check.Document
+	for _, l := range all {
+		p, err := read.Read(l)
+		if err != nil {
+			return nil, err
+		}
+		documents = append(documents, check.Document{Scope: l.Scope, ID: l.ID, Version: l.Version, Actor: l.Actor, Policy: p})
 	}
-	if _, _, err = Merge(read, there); errs.Is(err, "policy_conflict") {
-		return true, nil
+	c, err := check.Together(documents)
+	if c != nil {
+		c.Groups = groups
 	}
-	return false, err
+	return c, err
 }
 
 // conflicting names the key and the two documents of a conflict, and nothing of what they say.

@@ -415,7 +415,8 @@ func TestAnswer_ALongerLifeIsAnotherAnswer(t *testing.T) {
 	hours := int64(24)
 	rt := authz.NewRouter(authz.Deps{Limits: httpx.Limits{Product: product, Cache: a.cache, Clock: a.now}, BaseURL: a.issuer.Base,
 		InstallState: a.p.install.Phase, Verifier: a.issuer.Verifier()})
-	(&effective.Answers{Keys: &a.p.keys, Store: a.p.reads, Cache: a.cache, Clock: a.now, Hours: func() int64 { return hours }}).Routes(rt)
+	(&effective.Answers{Keys: &a.p.keys, Store: a.p.reads, Cache: a.cache, Clock: a.now, Hours: func() int64 { return hours },
+		Seen: func(context.Context, string, []string) {}}).Routes(rt)
 	web := httptest.NewServer(rt.Public())
 	defer web.Close()
 	service := &api{setup: a.setup, issuer: a.issuer, cache: a.cache, base: web.URL}

@@ -78,10 +78,10 @@ It saves nothing, and answers:
 | Member | What it says |
 |---|---|
 | `faults`, `warnings` | What is wrong with the document. With a fault there are no conflicts and no changes |
-| `conflicts` | Each key on which the document cannot hold together with a live one, and that one's scope, id and version |
+| `conflicts` | Each key on which the document cannot hold together with a live one, and that one's scope, id and version. `block` names the block of your document that is the cause |
 | `sets`, `sets_hit` | The sets of groups that people have and that would get no answer: the groups, the key, the two documents, and `count_day`, the fetches on the last day the set was seen. `sets` is empty for a caller without `forseti.effective.view`, who gets only the number `sets_hit` |
 | `sets_left_out` | How many sets were not looked at. Only the 2,000 that were seen last are |
-| `changes` | Each key that differs from the live version: `stricter`, `looser`, `new`, `gone`, or `changed` when neither is known to be stricter |
+| `changes` | Each key that differs from the live version: `stricter`, `looser`, `new`, `gone`, or `changed` when neither is known to be stricter. A block is listed by its id, with the `part` `block` |
 
 - **`gone` in `force` or `allow` loosens:** nothing holds the key any more. A key can stand in two parts, so each change names its `part`.
 - A limit is `stricter` when it allows less than before. Patterns are compared as texts, not by what they match.
@@ -91,9 +91,53 @@ It saves nothing, and answers:
 
 A save runs the same check. When a document conflicts, it answers `409 policy_conflict` and saves nothing.
 
-- **`?accept=conflicts`** saves a conflict between the documents of two groups that nobody is known to have together. Whoever joins both groups later gets no answer until one of the documents changes.
+- **`?accept=conflicts`** saves a conflict between the documents of two groups that nobody is known to have together. It does not help when a block is the cause. Whoever joins both groups later gets no answer until one of the documents changes.
 - **`?override=sets`** saves what would stop people: a conflict in a set of groups that somebody has, or with the installation's document. It needs `forseti.documents.override`, which only the owner has. It is for a rule that cannot wait. Those people get no answer and can start nothing until a document changes. The answer, the version, the event `odin.forseti.document.changed` and the alert say so.
 - **A conflict that no save made** begins when a person joins a second group in the identity service. Forseti finds it at the next fetch of that person. The alert names both documents and who saved each last: one of those two has to change a document. Forseti cannot keep the person at work meanwhile, because nobody can say which of the two values is the stricter one.
+
+### Rules for some repositories or some hours
+
+A document can hold blocks. A block is a policy with a condition, and it narrows the rules where the condition holds:
+
+```yaml
+schema: 1
+kind: Policy
+id: eng
+version: 8
+allow:
+  run.vm.cpus: { max: 8 }
+---
+kind: When
+zone: Europe/Berlin
+all:
+  - { fact: repo.labels, has: production }
+---
+schema: 1
+kind: Policy
+id: eng-production
+version: 8
+allow:
+  run.vm.cpus: { max: 2 }
+```
+
+The first document is the base. After it come pairs, a condition and its policy, cut by lines that hold only `---`. There are at most 20 blocks, and 1 to 8 tests in a condition. Each block has the version of the base and an id of its own, which no other document has.
+
+**A block can only narrow.** So it may hold only what can never loosen:
+
+| The key | A block may |
+|---|---|
+| A list where more entries are stricter | add entries in `force`. In `run.security.exclude` and `run.changes.protected` none begins with `!` |
+| A key with a strictest value, like `run.network.mode` | force that value, or allow a set. The set lists the strictest value first and leaves out none that is stricter than one it has: `[blocked, allowlist]`, not `[blocked, open]` |
+| A number where lower is stricter | `allow` with `max` |
+| A number where higher is stricter | `allow` with `min`, when no live document has a `max` alone |
+| Every other key, `run.profile`, and `defaults` | nothing |
+
+- **A block drops no preset.** Its limit has to hold what each live document presets for the key, and a limit of a number also the built-in value. This holds for a later save too: a document cannot preset what a live block of another group leaves out.
+- **The last word is a trial.** Forseti merges each block with the live documents and with the sets of groups it has seen, and refuses the save when a key comes out looser.
+- **A block counts as if it always applied** when conflicts are looked for. Not every conflict can be found: a block that fits each other document alone can still clash with two of them together, in a set that nobody had yet. Such a block stops those people at the place where they work. It never loosens.
+- **Some conditions come with a warning,** which is kept with the version. A test that holds when something is absent, like `has_not`, can be left by whoever copies the repository. Labels are set by everybody who may edit the repository. And a run may end with either of two values of a set when neither is stricter.
+
+### Versions
 
 **A version only rises, and no route removes one.** So a mistyped number would use up all those below it for good. A save whose version is more than 1,000,000 above the highest one is refused with `409 version_jump`; `?accept=version_jump` confirms it. The first version can be any number, so versions made from a date work. Both words go together: `?accept=conflicts,version_jump`.
 

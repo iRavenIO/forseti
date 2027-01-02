@@ -1,12 +1,17 @@
 package documents
 
 import (
+	"crypto/sha512"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/iRavenIO/aviary/go/policy"
+	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/forseti/internal/parsed"
 	"github.com/iRavenIO/odin/pkg/errs"
 )
 
@@ -60,7 +65,7 @@ const (
 
 // read checks a document whole and says what it is. A document with a fault gives policy_invalid.
 func read(b []byte) (domain.Version, error) {
-	p, err := policy.Read(b)
+	d, err := parsed.Parse(b)
 	var invalid *policy.InvalidError
 	if errors.As(err, &invalid) {
 		return domain.Version{}, refused(string(invalid.Step), invalid.Faults)
@@ -68,19 +73,29 @@ func read(b []byte) (domain.Version, error) {
 	if err != nil {
 		return domain.Version{}, err
 	}
+	p := d.Base
 	if v := p.Version(); v < 1 || v > mostVersion {
-		root, err := policy.ReadSettings(b)
+		root, err := policy.ReadSettings(d.Bytes)
 		if err != nil {
 			return domain.Version{}, err
 		}
 		return domain.Version{}, refused(string(policy.StepMeaning), []policy.Fault{{Path: policy.KeyPath("version"),
 			Line: root.Get("version").Line(), Reason: "use a whole number from 1 to 9007199254740991"}})
 	}
-	warnings, more := told(p.Warnings())
+	all := slices.Clone(p.Warnings())
+	for _, one := range d.Blocks {
+		for _, w := range one.Policy.Warnings() {
+			w.Line += one.Before
+			all = append(all, w)
+		}
+		all = append(all, check.Warnings(one)...)
+	}
+	warnings, more := told(all)
 	if more > 0 {
 		warnings = append(warnings, domain.Fault{Reason: fmt.Sprintf("%d more warnings are left out", more)})
 	}
-	return domain.Version{ID: p.ID(), Version: p.Version(), SHA384: p.SHA384(), Size: int64(len(b)), Bytes: b, Warnings: warnings}, nil
+	sum := sha512.Sum384(b)
+	return domain.Version{ID: p.ID(), Version: p.Version(), SHA384: hex.EncodeToString(sum[:]), Size: int64(len(b)), Bytes: b, Warnings: warnings}, nil
 }
 
 func refused(step string, faults []policy.Fault) error {

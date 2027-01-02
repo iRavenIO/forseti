@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/iRavenIO/aviary/go/policy"
+	"github.com/iRavenIO/forseti/internal/parsed"
 )
 
 // What a new version does to a key.
@@ -21,6 +22,37 @@ type Change struct {
 	Key    string `json:"key"`
 	Part   string `json:"part"`
 	Change string `json:"change"`
+}
+
+// BlockPart is the part of a change that is about a whole block. Its key is the id of the block.
+const BlockPart = "block"
+
+// BlockChanges compares the blocks of a new version with those of the live one. A block that goes loosens.
+func BlockChanges(live, next []parsed.Block) ([]Change, error) {
+	out := []Change{}
+	find := func(all []parsed.Block, id string) int {
+		return slices.IndexFunc(all, func(b parsed.Block) bool { return same(b.Policy.ID(), id) })
+	}
+	for _, b := range next {
+		i := find(live, b.Policy.ID())
+		if i < 0 {
+			out = append(out, Change{b.Policy.ID(), BlockPart, New})
+			continue
+		}
+		keys, err := Changes(live[i].Policy, b.Policy)
+		if err != nil {
+			return nil, err
+		}
+		if len(keys) > 0 || string(live[i].When) != string(b.When) {
+			out = append(out, Change{b.Policy.ID(), BlockPart, Changed})
+		}
+	}
+	for _, b := range live {
+		if find(next, b.Policy.ID()) < 0 {
+			out = append(out, Change{b.Policy.ID(), BlockPart, Gone})
+		}
+	}
+	return out, nil
 }
 
 // Changes compares a new version with the live one, which is nil for a first version. A profile counts with the keys that

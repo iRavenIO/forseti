@@ -15,12 +15,15 @@ func TestInSets(t *testing.T) {
 	limit := func(values string) string { return "allow: { run.vm.cpus: " + values + " }\n" }
 	live := []Document{of("grp_a", "a", limit("[1, 2]")), of("grp_b", "b", limit("[2, 3]")), of("grp_c", "c", ""), of(domain.Installation, "all", "")}
 	all, other := domain.SeenSet{Groups: []string{"grp_a", "grp_b", "grp_c"}, Count: 7}, domain.SeenSet{Groups: []string{"grp_a", "grp_c"}, Count: 1}
-	third := document(t, "c", "2", limit("[1, 3]"))
+	next := func(scope, id, rest string) Document {
+		return Document{Scope: scope, ID: id, Version: 2, Policy: document(t, id, "2", rest)}
+	}
+	third := next("grp_c", "c", limit("[1, 3]"))
 
-	pairs, err := Conflicts("grp_c", third, live)
+	pairs, err := Conflicts(third, live)
 	require.NoError(t, err)
 	require.Empty(t, pairs)
-	hit, err := InSets("grp_c", third, live, []domain.SeenSet{all, other})
+	hit, err := InSets(third, live, []domain.SeenSet{all, other})
 	require.NoError(t, err)
 	require.Len(t, hit, 1)
 	require.Equal(t, all.Groups, hit[0].Groups)
@@ -29,16 +32,16 @@ func TestInSets(t *testing.T) {
 
 	// What others disagree on already is no reason to refuse a document that has no part in it. Its own conflict is.
 	live[0], live[1] = of("grp_a", "a", limit("[1]")), of("grp_b", "b", limit("[2]"))
-	hit, err = InSets("grp_c", document(t, "c", "2", "force: { run: { network: { mode: allowlist } } }\n"), live, []domain.SeenSet{all})
+	hit, err = InSets(next("grp_c", "c", "force: { run: { network: { mode: allowlist } } }\n"), live, []domain.SeenSet{all})
 	require.NoError(t, err)
 	require.Empty(t, hit)
-	hit, err = InSets("grp_c", document(t, "c", "2", "force: { run: { vm: { cpus: 1 } } }\n"), live, []domain.SeenSet{all})
+	hit, err = InSets(next("grp_c", "c", "force: { run: { vm: { cpus: 1 } } }\n"), live, []domain.SeenSet{all})
 	require.NoError(t, err)
 	require.Len(t, hit, 1)
 
 	// A removed group stops nobody, and the installation is in each set.
 	live[1].Gone = true
-	hit, err = InSets(domain.Installation, document(t, "all", "2", limit("[2]")), live, []domain.SeenSet{{Groups: []string{"grp_b"}}, other, {}})
+	hit, err = InSets(next(domain.Installation, "all", limit("[2]")), live, []domain.SeenSet{{Groups: []string{"grp_b"}}, other, {}})
 	require.NoError(t, err)
 	require.Len(t, hit, 1)
 	require.Equal(t, other.Groups, hit[0].Groups)

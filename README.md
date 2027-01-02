@@ -330,6 +330,15 @@ make proof
 
 `make proof` needs the same stack and the same clone. It shows that Forseti can be used alone, and that no failure reads as "yes". Both services run as programs, and [`cmd/forseti-proof`](cmd/forseti-proof) plays the place: it fetches the answer of a person, checks it, merges it with its own document, and says whether a value is allowed. Then an answer is missing, wrong, old or in conflict, in every way that [`test/proof/cases.txt`](test/proof/cases.txt) lists. The proof prints one line for each case and ends with `proof: passed`. A case that does not hold, or does not run, is named.
 
+## What it costs
+
+Measured on a public runner of GitHub with 4 cores, which also held the stores and the clients. [`docs/measurements.md`](docs/measurements.md) has every number, and `make bench` measures your own machine.
+
+- A signed answer comes in 2.4 ms or less, in 95 of 100 calls. With three documents of 4 KiB it has 23 KiB. The largest one has 2.3 MiB.
+- A save takes about 30 ms with 200 documents of groups, and about 60 ms when it is checked against 1,000 sets of groups.
+- One copy holds 5,000 waiting requests with about 250 MiB for them. The last of them has a new rule about 5 seconds after the save, because the answers are spread over that time.
+- A place asks its merged policy for one value in less than a thousandth of a millisecond, without the network.
+
 ## Part of Odin
 
 Odin is a back end for AI agents that you run yourself. See [odin.iraven.io](https://odin.iraven.io). Groups and people come from [Heimdall](https://github.com/iRavenIO/heimdall). The charts are in [`asgard`](https://github.com/iRavenIO/asgard).

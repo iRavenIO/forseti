@@ -153,8 +153,8 @@ func TestConflicts(t *testing.T) {
 		{append(live, Document{Scope: "grp_e", ID: "five", Version: 1, Gone: true}), false},
 		{nil, false},
 	} {
-		is, err := AnyConflict(one.docs)
+		found, err := InPairs(one.docs)
 		require.NoError(t, err)
-		require.Equal(t, one.want, is)
+		require.Equal(t, one.want, len(found) != 0)
 	}
 }

@@ -24,16 +24,16 @@ type Heads interface {
 }
 
 // keep saves a version, writes the record and tells of it.
-func (s *Service) keep(ctx context.Context, heads Heads, v domain.Version, from int64, accept []string) (domain.Version, error) {
+func (s *Service) keep(ctx context.Context, heads Heads, v domain.Version, from int64, w writer) (domain.Version, confirmed, error) {
 	bump, err := heads.Bump(v.Kind)
 	if err != nil {
-		return v, err
+		return v, confirmed{}, err
 	}
-	now, used, err := s.save(ctx, v, from, accept, bump)
+	now, used, err := s.save(ctx, v, from, w, bump)
 	if err != nil {
-		return v, err
+		return v, used, err
 	}
-	return now, s.publish(ctx, heads, now, used)
+	return now, used, s.publish(ctx, heads, now, used.words)
 }
 
 // publish writes the record of the kind, and then tells of the version. It is safe to repeat: a save that is sent again
@@ -51,6 +51,9 @@ func (s *Service) publish(ctx context.Context, heads Heads, v domain.Version, us
 	data := map[string]any{"kind": v.Kind, "scope": v.Scope, "id": v.ID, "version": v.Version, "sha384": v.SHA384, "by": v.Actor}
 	if len(used) != 0 {
 		data["accepted"] = used
+	}
+	if v.Overridden {
+		data["override"], data["sets_hit"] = true, v.SetsHit
 	}
 	return s.Queue.Publish(ctx, Changed, queue.Actor{Kind: credential.User, ID: v.Actor}, data)
 }

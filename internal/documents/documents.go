@@ -46,6 +46,7 @@ type Keeper interface {
 	Save(ctx context.Context, v domain.Version, read, state int64, bump rq.Stmt) (bool, error)
 	State(ctx context.Context, kind string) (int64, error)
 	LiveBytes(ctx context.Context, kind string) ([]domain.Version, int64, error)
+	SeenSets(ctx context.Context, kind, scope string, most int) (all []domain.SeenSet, left int, err error)
 }
 
 // Service answers the routes of the documents.
@@ -59,10 +60,12 @@ type Service struct {
 	Heads func() (Heads, error)
 	Queue queue.Publisher
 	// Conflict is told of a save that was accepted although two groups' documents conflict, with the state of the documents.
-	Conflict func(ctx context.Context, state int64)
+	Conflict func(ctx context.Context, state int64, found []domain.Conflict)
+	// Overridden is told of a save that the owner made although it stops people, and of who the owner is.
+	Overridden func(ctx context.Context, state int64, found []domain.Conflict, by string, sets int64)
 
-	parsed parsed.Documents
-	pairs  pairs
+	parsed    parsed.Documents
+	conflicts conflicts
 }
 
 // Routes registers the routes. There is none that removes a document or a version.
@@ -141,13 +144,15 @@ type description struct {
 	Warnings []domain.Fault `json:"warnings"`
 	Actor    string         `json:"actor"`
 	At       string         `json:"at"`
+	Override bool           `json:"override,omitzero"`
+	SetsHit  int64          `json:"sets_hit,omitzero"`
 }
 
 func describe(all []domain.Version) []description {
 	out := []description{}
 	for _, v := range all {
 		out = append(out, description{Scope: v.Scope, ID: v.ID, Version: v.Version, SHA384: v.SHA384, Size: v.Size, Warnings: v.Warnings,
-			Actor: v.Actor, At: time.UnixMilli(v.At).UTC().Format(timeForm)})
+			Actor: v.Actor, At: time.UnixMilli(v.At).UTC().Format(timeForm), Override: v.Overridden, SetsHit: v.SetsHit})
 	}
 	return out
 }
@@ -306,6 +311,10 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	override, err := overrideOf(r, c)
+	if err != nil {
+		return err
+	}
 	heads, err := s.ready(r.Context())
 	if err != nil {
 		return err
@@ -328,77 +337,98 @@ func (s *Service) put(w http.ResponseWriter, r *http.Request) error {
 	v.Kind, v.Scope, v.Actor = kind, scope, c.User
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), finishSave)
 	defer cancel()
-	now, err := s.keep(ctx, heads, v, from, accept)
+	now, used, err := s.keep(ctx, heads, v, from, writer{accept: accept, override: override, names: authz.Holds(c, seeSets)})
 	if err != nil {
 		return err
 	}
 	w.Header().Set("ETag", etag(now.Version))
-	return httpx.JSON(w, http.StatusOK, map[string]any{"kind": now.Kind, "scope": now.Scope, "id": now.ID, "version": now.Version,
-		"sha384": now.SHA384, "warnings": now.Warnings})
+	out := map[string]any{"kind": now.Kind, "scope": now.Scope, "id": now.ID, "version": now.Version,
+		"sha384": now.SHA384, "warnings": now.Warnings}
+	if used.left != 0 {
+		out["sets_left_out"] = used.left
+	}
+	if now.Overridden {
+		out["override"], out["sets_hit"] = true, now.SetsHit
+		out["message"] = "Whoever has documents that conflict gets no answer, and can start nothing, until one of those documents changes."
+	}
+	return httpx.JSON(w, http.StatusOK, out)
 }
 
 // tries is how often a save is checked again when another document was saved, or a group removed, since the check.
 const tries = 5
 
+// confirmed is what a save needed: the words of accept, and how many sets of groups were not looked at.
+type confirmed struct {
+	words []string
+	left  int
+}
+
 // save makes v live and answers with what is live then. A save whose bytes are live already writes nothing. Any other is
-// checked against the live documents, and is stored only if they are still the same. used are the words of accept that were
-// needed.
-func (s *Service) save(ctx context.Context, v domain.Version, from int64, accept []string, bump rq.Stmt) (now domain.Version, used []string, err error) {
+// checked against the live documents, and is stored only if they are still the same. used is what was
+// confirmed and needed.
+func (s *Service) save(ctx context.Context, v domain.Version, from int64, w writer, bump rq.Stmt) (now domain.Version, used confirmed, err error) {
 	for range tries {
 		all, parsed, state, err := s.live(ctx, v.Kind, v.Scope)
 		if err != nil {
-			return v, nil, err
+			return v, used, err
 		}
 		if i := slices.IndexFunc(all, func(l domain.Version) bool { return l.Scope == v.Scope }); i >= 0 {
 			if done, err := standing(v, all[i], from); done || err != nil {
-				return s.again(ctx, v, all[i], from, parsed, accept, err)
+				return s.again(ctx, v, all[i], from, parsed, w, err)
 			}
 		}
-		conflict, err := permitted(v, parsed, slices.Contains(accept, acceptConflicts))
+		found, err := s.permitted(ctx, v, parsed, w)
 		if err != nil {
-			return v, nil, err
+			return v, used, err
+		}
+		v.Overridden, v.SetsHit = found.overridden, 0
+		if found.overridden {
+			v.SetsHit = int64(found.sets)
 		}
 		highest, err := s.Store.Highest(ctx, v.Kind, v.Scope)
 		if err != nil {
-			return v, nil, err
+			return v, used, err
 		}
 		jump := jumps(v.Version, highest, from)
-		if jump && !slices.Contains(accept, acceptJump) {
-			return v, nil, errs.New("version_jump", map[string]any{"version": v.Version, "highest": highest})
+		if jump && !w.accepts(acceptJump) {
+			return v, used, errs.New("version_jump", map[string]any{"version": v.Version, "highest": highest})
 		}
 		stored, err := s.Store.Save(ctx, v, from, state, bump)
 		if err != nil {
-			return v, nil, err
+			return v, used, err
 		}
 		if stored {
-			if conflict {
-				s.Conflict(ctx, state)
+			switch {
+			case found.overridden:
+				s.Overridden(ctx, state, found.found, v.Actor, v.SetsHit)
+			case found.accepted:
+				s.Conflict(ctx, state, found.found)
 			}
-			return v, words(conflict, jump), nil
+			return v, confirmed{words(found.accepted, jump), found.left}, nil
 		}
 		live, _, err := s.Store.LiveOf(ctx, v.Kind, v.Scope)
 		if err != nil {
-			return v, nil, err
+			return v, used, err
 		}
 		if done, err := standing(v, live, from); done || err != nil {
-			return s.again(ctx, v, live, from, parsed, accept, err)
+			return s.again(ctx, v, live, from, parsed, w, err)
 		}
 		holder, err := s.Store.Holder(ctx, v.Kind, v.ID)
 		if err != nil {
-			return v, nil, err
+			return v, used, err
 		}
 		if holder != "" && holder != v.Scope {
-			return v, nil, errs.New("id_taken", map[string]any{"id": v.ID, "scope": holder})
+			return v, used, errs.New("id_taken", map[string]any{"id": v.ID, "scope": holder})
 		}
 		highest, err = s.Store.Highest(ctx, v.Kind, v.Scope)
 		if err != nil {
-			return v, nil, err
+			return v, used, err
 		}
 		if v.Version <= highest {
-			return v, nil, errs.New("version_not_higher", map[string]any{"version": v.Version, "highest": highest})
+			return v, used, errs.New("version_not_higher", map[string]any{"version": v.Version, "highest": highest})
 		}
 	}
-	return v, nil, errs.New("documents_busy")
+	return v, used, errs.New("documents_busy")
 }
 
 // jumps tells whether a version is far above the highest one. A first version can be any number.
@@ -415,25 +445,26 @@ func words(conflict, jump bool) []string {
 	return out
 }
 
-// again answers a save that is live already. Its event may not have been sent, so what was confirmed is worked out anew.
-func (s *Service) again(ctx context.Context, v, live domain.Version, from int64, all []check.Document, accept []string, fault error) (domain.Version, []string, error) {
-	if fault != nil || len(accept) == 0 {
-		return live, nil, fault
+// again answers a save that is live already. Its event may not have been sent, so what was confirmed is worked out anew. What
+// the owner overrode is kept with the version.
+func (s *Service) again(ctx context.Context, v, live domain.Version, from int64, all []check.Document, w writer, fault error) (domain.Version, confirmed, error) {
+	if fault != nil || len(w.accept) == 0 {
+		return live, confirmed{}, fault
 	}
-	conflict := false
-	if slices.Contains(accept, acceptConflicts) {
+	var found clash
+	if w.accepts(acceptConflicts) && !live.Overridden {
 		// Another document may have changed since. Then the conflict of now counts, and one that cannot be told is left out.
-		conflict, _ = permitted(v, all, true)
+		found, _ = s.permitted(ctx, v, all, w)
 	}
 	jump := false
-	if slices.Contains(accept, acceptJump) {
+	if w.accepts(acceptJump) {
 		highest, err := s.Store.HighestBelow(ctx, live.Kind, live.Scope, live.Version)
 		if err != nil {
-			return live, nil, err
+			return live, confirmed{}, err
 		}
 		jump = jumps(live.Version, highest, from)
 	}
-	return live, words(conflict, jump), nil
+	return live, confirmed{words(found.accepted, jump), found.left}, nil
 }
 
 // standing looks at the live version of the scope, which is the zero Version when there is none. It is true when v is live

@@ -42,6 +42,9 @@ type Version struct {
 	Bytes                          []byte
 	// Gone says that the group of the scope was removed. Only a live version has it.
 	Gone bool
+	// Overridden says that the owner saved it although it stopped somebody, and SetsHit in how many sets of groups.
+	Overridden bool
+	SetsHit    int64
 }
 
 // What is to be told of an alert.
@@ -61,6 +64,8 @@ type Layer struct {
 	Scope, ID, SHA384 string
 	Version           int64
 	Bytes, When       []byte
+	// Actor saved it last.
+	Actor string
 	// Gone says that the group of the scope was removed. The document still holds for whoever is in the group.
 	Gone bool
 }

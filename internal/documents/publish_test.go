@@ -13,6 +13,8 @@ import (
 
 	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
+	"github.com/iRavenIO/odin/pkg/authz"
+	"github.com/iRavenIO/odin/pkg/credential"
 	"github.com/iRavenIO/odin/pkg/errs"
 	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/signed/keeper"
@@ -28,6 +30,11 @@ type oneVersion struct {
 	between func()
 	state   int64
 	highest int64
+	seen    []domain.SeenSet
+}
+
+func (o *oneVersion) SeenSets(context.Context, string, string, int) ([]domain.SeenSet, int, error) {
+	return o.seen, 0, nil
 }
 
 func (o *oneVersion) LiveBytes(context.Context, string) ([]domain.Version, int64, error) {
@@ -91,17 +98,17 @@ func TestKeep_WhatFailedAfterTheStoreIsMadeGoodByTheSameSave(t *testing.T) {
 	v := versionOf(t, domain.Installation, "acme", 7, "")
 	sent := func() int { return len(q.Sent(Changed)) }
 
-	_, err := s.keep(t.Context(), h, v, 0, nil)
+	_, _, err := s.keep(t.Context(), h, v, 0, writer{})
 	require.True(t, errs.Is(err, "cache_unavailable"))
 	require.NotNil(t, o.live)
 	require.Zero(t, sent())
 
 	h.fault = nil
 	q.SetDown(true)
-	_, err = s.keep(t.Context(), h, v, 0, nil)
+	_, _, err = s.keep(t.Context(), h, v, 0, writer{})
 	require.Error(t, err)
 	q.SetDown(false)
-	now, err := s.keep(t.Context(), h, v, 0, nil)
+	now, _, err := s.keep(t.Context(), h, v, 0, writer{})
 	require.NoError(t, err)
 	require.Equal(t, v, now)
 	require.Equal(t, 2, h.written)
@@ -109,14 +116,14 @@ func TestKeep_WhatFailedAfterTheStoreIsMadeGoodByTheSameSave(t *testing.T) {
 	require.JSONEq(t, `{"kind":"run","scope":"installation","id":"acme","version":7,"sha384":"`+v.SHA384+`","by":"usr_one"}`, string(q.Sent(Changed)[0].Data))
 
 	h.fault = keeper.ErrBehind
-	_, err = s.keep(t.Context(), h, v, 0, nil)
+	_, _, err = s.keep(t.Context(), h, v, 0, writer{})
 	require.True(t, errs.Is(err, "policy_behind"))
 	h.fault = errors.New("another")
-	_, err = s.keep(t.Context(), h, v, 0, nil)
+	_, _, err = s.keep(t.Context(), h, v, 0, writer{})
 	require.ErrorIs(t, err, h.fault)
 	require.Equal(t, 1, sent())
 	h.fault = keeper.ErrNoEpoch
-	_, err = s.keep(t.Context(), h, v, 0, nil)
+	_, _, err = s.keep(t.Context(), h, v, 0, writer{})
 	require.NoError(t, err)
 	require.Equal(t, 2, sent())
 }
@@ -124,11 +131,11 @@ func TestKeep_WhatFailedAfterTheStoreIsMadeGoodByTheSameSave(t *testing.T) {
 func TestSave_IsCheckedAgainWhenAnotherDocumentCameBetween(t *testing.T) {
 	o := &oneVersion{}
 	told := []int64{}
-	s := &Service{Store: o, Conflict: func(_ context.Context, state int64) { told = append(told, state) }}
+	s := &Service{Store: o, Conflict: func(_ context.Context, state int64, _ []domain.Conflict) { told = append(told, state) }}
 	v := versionOf(t, "grp_a", "red", 1, "force: { run: { vm: { cpus: 4 } } }\n")
 	save := func(accept ...string) (string, error) {
 		o.live = nil
-		_, _, err := s.save(t.Context(), v, 0, accept, rq.Stmt{})
+		_, _, err := s.save(t.Context(), v, 0, writer{accept: accept}, rq.Stmt{})
 		var e *errs.Error
 		if errors.As(err, &e) {
 			return e.Code, err
@@ -170,7 +177,7 @@ func TestSave_IsCheckedAgainWhenAnotherDocumentCameBetween(t *testing.T) {
 	old := versionOf(t, "grp_a", "red", 1, "")
 	old.Bytes = []byte("schema: 9")
 	v.Version, o.live = 2, &old
-	_, _, err = s.save(t.Context(), v, 1, nil, rq.Stmt{})
+	_, _, err = s.save(t.Context(), v, 1, writer{}, rq.Stmt{})
 	require.ErrorContains(t, err, "documents_busy")
 	// Any other stops it, because nobody can say whether the two agree.
 	o.others[0].Gone = false
@@ -229,16 +236,16 @@ func TestSave_AJumpIsTheLastRefusalAndIsToldWhenItWasNeeded(t *testing.T) {
 	save := func(rest string, accept ...string) ([]string, string) {
 		old := versionOf(t, "grp_a", "red", 7, "")
 		o := &oneVersion{highest: 7, others: []domain.Version{old, blue}}
-		s := &Service{Store: o, Conflict: func(context.Context, int64) {}}
-		_, used, err := s.save(t.Context(), versionOf(t, "grp_a", "red", 1_000_008, rest), 7, accept, rq.Stmt{})
+		s := &Service{Store: o, Conflict: func(context.Context, int64, []domain.Conflict) {}}
+		_, used, err := s.save(t.Context(), versionOf(t, "grp_a", "red", 1_000_008, rest), 7, writer{accept: accept}, rq.Stmt{})
 		var e *errs.Error
 		if errors.As(err, &e) {
 			require.Nil(t, o.live)
-			return used, e.Code
+			return used.words, e.Code
 		}
 		require.NoError(t, err)
 		require.NotNil(t, o.live)
-		return used, ""
+		return used.words, ""
 	}
 	for _, c := range []struct {
 		rest   string
@@ -267,7 +274,70 @@ func TestKeep_ASaveSentAgainTellsWhatWasConfirmed(t *testing.T) {
 	// The first try was stored, and its event was not sent.
 	o := &oneVersion{highest: 7, live: &next}
 	s := &Service{Store: o, Queue: q}
-	_, err := s.keep(t.Context(), &heads{}, next, 7, []string{acceptJump, acceptConflicts})
+	_, _, err := s.keep(t.Context(), &heads{}, next, 7, writer{accept: []string{acceptJump, acceptConflicts}})
 	require.NoError(t, err)
 	require.JSONEq(t, `{"kind":"run","scope":"grp_a","id":"red","version":1000008,"sha384":"`+next.SHA384+`","by":"usr_one","accepted":["version_jump"]}`, string(q.Sent(Changed)[0].Data))
+}
+
+func TestSave_WhatStopsSomebodyNeedsTheOwner(t *testing.T) {
+	blue := versionOf(t, "grp_b", "blue", 1, "allow: { run.vm.cpus: { max: 2 } }\n")
+	all := versionOf(t, domain.Installation, "acme", 1, "force: { run: { network: { mode: allowlist } } }\n")
+	blue.Actor = "usr_two"
+	both := []domain.SeenSet{{Groups: []string{"grp_a", "grp_b"}, Count: 3}}
+	for name, c := range map[string]struct {
+		seen []domain.SeenSet
+		w    writer
+		code string
+		sets int64
+		over bool
+	}{
+		"no set, not accepted":     {nil, writer{}, "policy_conflict", 0, false},
+		"no set, accepted":         {nil, writer{accept: []string{acceptConflicts}}, "", 0, false},
+		"no set, only overridden":  {nil, writer{override: true}, "policy_conflict", 0, false},
+		"a set, accepted":          {both, writer{accept: []string{acceptConflicts}}, "policy_conflict", 0, false},
+		"a set, overridden":        {both, writer{override: true}, "", 1, true},
+		"another set and accepted": {[]domain.SeenSet{{Groups: []string{"grp_a"}}}, writer{accept: []string{acceptConflicts}}, "", 0, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := &oneVersion{others: []domain.Version{blue, all}, seen: c.seen}
+			var accepted, overridden []domain.Conflict
+			s := &Service{Store: o, Conflict: func(_ context.Context, _ int64, found []domain.Conflict) { accepted = found },
+				Overridden: func(_ context.Context, _ int64, found []domain.Conflict, by string, sets int64) {
+					require.Equal(t, "usr_one", by)
+					require.Equal(t, c.sets, sets)
+					overridden = found
+				}}
+			v, _, err := s.save(t.Context(), versionOf(t, "grp_a", "red", 1, "force: { run: { vm: { cpus: 4 } } }\n"), 0, c.w, rq.Stmt{})
+			if c.code != "" {
+				require.True(t, errs.Is(err, c.code), "%v", err)
+				require.Nil(t, o.live)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, c.over, v.Overridden)
+			require.Equal(t, c.sets, v.SetsHit)
+			found := accepted
+			if c.over {
+				require.Empty(t, accepted)
+				found = overridden
+				require.Equal(t, both[0].Groups, found[0].Groups)
+			}
+			require.Len(t, found, 1)
+			require.Equal(t, "run.vm.cpus grp_a grp_b", found[0].About())
+			require.ElementsMatch(t, []string{"usr_one", "usr_two"}, []string{found[0].Documents[0].Actor, found[0].Documents[1].Actor})
+		})
+	}
+}
+
+func TestOverrideOf(t *testing.T) {
+	authz.RegisterRole("owner_of_the_test", overrideSets)
+	owner := credential.Caller{Kind: credential.User, User: "usr_one", Role: "owner_of_the_test"}
+	for query, want := range map[string]string{"": "", "?override=sets": "", "?override": "invalid_request", "?override=all": "invalid_request",
+		"?override=sets&override=sets": "invalid_request"} {
+		is, err := overrideOf(httptest.NewRequest("PUT", "/x"+query, nil), owner)
+		require.Equal(t, want == "" && query != "", is, query)
+		require.Equal(t, want != "", err != nil && errs.Is(err, want), query)
+	}
+	_, err := overrideOf(httptest.NewRequest("PUT", "/x?override=sets", nil), credential.Caller{Kind: credential.User, User: "usr_one"})
+	require.True(t, errs.Is(err, "forbidden"))
 }

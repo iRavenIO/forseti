@@ -26,7 +26,7 @@ func Config(s *store.Store, c cache.Client, onBehind func(ctx context.Context, b
 	return keeper.ReaderConfig{
 		DB: s.DB, Prefix: Prefix, Cache: c,
 		Names: map[string]string{domain.Run: Key(domain.Run)},
-		Members: keeper.WithMembers(func(ctx context.Context, kind string) (map[string]any, error) {
+		Members: keeper.WithStateMembers(func(ctx context.Context, kind string) (map[string]any, error) {
 			return members(ctx, s, read, kind)
 		}, "installation"),
 		OnBehind: onBehind,

@@ -1,0 +1,56 @@
+# Measures what Forseti costs on the public runners. No other workflow waits for it, and a slow run fails nothing.
+name: Measurements
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - test/bench/**
+      - internal/app/bench_integration_test.go
+      - .github/workflows/bench.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Measure on ${{ matrix.runner }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+          # Devices are Macs. There is no stack on this runner.
+          - runner: macos-15
+            only: library
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Start the development stack
+        if: matrix.only != 'library'
+        run: |
+          version="$(go list -m -f '{{.Version}}' github.com/iRavenIO/odin)"
+          git clone -q https://github.com/iRavenIO/odin ../odin
+          git -C ../odin checkout -q "${version##*-}"
+          ../odin/dev/up.sh
+      - name: make bench
+        shell: bash
+        env:
+          BENCH: ${{ matrix.only }}
+        run: make -s bench | tee measurements.txt "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: measurements-${{ matrix.runner }}
+          path: measurements.txt

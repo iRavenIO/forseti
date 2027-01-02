@@ -168,6 +168,10 @@ func unsigned(err error) error {
 // body makes the body of an answer. No layer is left out: what cannot be read or merged is an error.
 func (a *Answers) body(groups []string, all []domain.Layer) ([]byte, error) {
 	out := envelope.Answer{Groups: groups}
+	all, err := a.parsed.Split(all)
+	if err != nil {
+		return nil, err
+	}
 	for _, l := range all {
 		out.Layers = append(out.Layers, envelope.Layer{Source: envelope.GroupSource + l.Scope, ID: l.ID, Version: l.Version, SHA384: l.SHA384,
 			Bytes: l.Bytes, When: l.When})
@@ -182,8 +186,8 @@ func (a *Answers) body(groups []string, all []domain.Layer) ([]byte, error) {
 	return out.Body()
 }
 
-// Merge merges the layers of a person that have no condition, and gives them with the merge. Documents that cannot hold
-// together are policy_conflict.
+// Merge merges the layers of a person that have no condition, and gives them with the merge. The layers are those that
+// parsed.Documents.Split gives. Documents that cannot hold together are policy_conflict.
 func Merge(read *parsed.Documents, all []domain.Layer) (bases []policy.Layer, merged *policy.Policy, err error) {
 	var together []policy.Layer
 	for _, l := range all {
@@ -198,10 +202,10 @@ func Merge(read *parsed.Documents, all []domain.Layer) (bases []policy.Layer, me
 	}
 	// A block may apply at any time. So the documents have to hold together also when every block does.
 	if _, err := policy.MergeLayers(together...); err != nil {
-		return nil, nil, conflicting(err)
+		return nil, nil, conflicting(together, err)
 	}
 	if merged, err = policy.MergeLayers(bases...); err != nil {
-		return nil, nil, conflicting(err)
+		return nil, nil, conflicting(bases, err)
 	}
 	return bases, merged, nil
 }
@@ -216,15 +220,16 @@ func InConflict(ctx context.Context, from Reads, read *parsed.Documents, state r
 	return Between(read, slices.DeleteFunc(all, func(l domain.Layer) bool { return l.Gone }), groups)
 }
 
-// Between gives the first conflict of the layers of these groups with who saved each document last, or nil.
+// Between gives the first conflict of the layers of these groups, as the store has them, with who saved each document last, or
+// nil.
 func Between(read *parsed.Documents, all []domain.Layer, groups []string) (*domain.Conflict, error) {
 	var documents []check.Document
 	for _, l := range all {
-		p, err := read.Read(l)
+		d, err := read.Whole(l)
 		if err != nil {
 			return nil, err
 		}
-		documents = append(documents, check.Document{Scope: l.Scope, ID: l.ID, Version: l.Version, Actor: l.Actor, Policy: p})
+		documents = append(documents, check.Document{Scope: l.Scope, ID: l.ID, Version: l.Version, Actor: l.Actor, Policy: d.Base, Blocks: d.Blocks})
 	}
 	c, err := check.Together(documents)
 	if c != nil {
@@ -234,9 +239,9 @@ func Between(read *parsed.Documents, all []domain.Layer, groups []string) (*doma
 }
 
 // conflicting names the key and the two documents of a conflict, and nothing of what they say.
-func conflicting(err error) error {
-	var conflict *policy.ConflictError
-	if !errors.As(err, &conflict) || len(conflict.Conflicts) == 0 {
+func conflicting(layers []policy.Layer, err error) error {
+	found, err := check.Causes(layers, err)
+	if err != nil || len(found) == 0 {
 		return err
 	}
 	type document struct {
@@ -244,12 +249,12 @@ func conflicting(err error) error {
 		ID      string `json:"id"`
 		Version int64  `json:"version"`
 	}
-	first := conflict.Conflicts[0]
+	first := found[0]
 	var documents []document
 	for _, l := range first.Between {
 		documents = append(documents, document{strings.TrimPrefix(l.Source, envelope.GroupSource), l.Policy.ID(), l.Policy.Version()})
 	}
-	return errs.New("policy_conflict", map[string]any{"key": first.Path.String(), "documents": documents, "more": len(conflict.Conflicts) - 1})
+	return errs.New("policy_conflict", map[string]any{"key": first.Path.String(), "documents": documents, "more": len(found) - 1})
 }
 
 // Shown is a merged policy for display. The limits are a list, because two of them can be for one key.

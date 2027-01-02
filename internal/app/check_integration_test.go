@@ -253,6 +253,7 @@ func TestView_NamesTheLayerBehindEachValue(t *testing.T) {
 		"layers":[{"source":"forseti:installation","id":"acme","version":3,"sha384":"` + digestOf(documents[0]) + `"},
 			{"source":"forseti:` + red + `","id":"red","version":2,"sha384":"` + digestOf(documents[1]) + `"},
 			{"source":"forseti:` + blue + `","id":"blue","version":5,"sha384":"` + digestOf(documents[2]) + `"}],
+		"blocks":[],
 		"merged":{"force":{"run":{"network":{"mode":"allowlist"}}},"defaults":{"run":{"maxMinutes":30}},"limits":[{"key":"run.vm.cpus","max":6}]},
 		"from":[{"key":"run.network.mode","part":"force","layers":["forseti:` + blue + `"]},
 			{"key":"run.maxMinutes","part":"defaults","layers":["forseti:` + red + `"]},

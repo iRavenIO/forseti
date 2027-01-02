@@ -57,3 +57,32 @@ func (p *Documents) Whole(l domain.Layer) (*Document, error) {
 	}
 	return known, nil
 }
+
+// Split cuts each saved body into its layers: the base, and its blocks in their order with their conditions. A layer that is one
+// document comes out as it is.
+func (p *Documents) Split(all []domain.Layer) ([]domain.Layer, error) {
+	var out []domain.Layer
+	for _, l := range all {
+		if l.When != nil {
+			out = append(out, l)
+			continue
+		}
+		d, err := p.Whole(l)
+		if err != nil {
+			return nil, err
+		}
+		if len(d.Blocks) == 0 {
+			out = append(out, l)
+			continue
+		}
+		base := l
+		base.Bytes, base.SHA384 = d.Bytes, d.Base.SHA384()
+		out = append(out, base)
+		for _, b := range d.Blocks {
+			block := l
+			block.ID, block.Bytes, block.SHA384, block.When = b.Policy.ID(), b.Bytes, b.Policy.SHA384(), b.When
+			out = append(out, block)
+		}
+	}
+	return out, nil
+}

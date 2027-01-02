@@ -125,9 +125,13 @@ paths:
         `details` also have `groups` and, for each document, the `actor` who saved it last. A user whose published record is
         missing or cannot be read is `store_unavailable` (503): nobody can say which groups that user has. A named group that
         neither exists nor has a document is `scope_unknown`.
+
+        `merged` leaves out the blocks. With `place` it has those that take part there, and each block says whether it does and why.
       parameters:
         - { name: user, in: query, schema: { type: string }, description: the id of a user }
         - { name: groups, in: query, schema: { type: string }, description: "ids of groups with commas between them. Empty for a person in no group" }
+        - { name: place, in: query, schema: { type: string, enum: [cluster, device] }, description: where the work happens }
+        - { name: facts, in: query, schema: { type: string, example: '{"time":"2027-01-04T22:30:00+01:00","repo.labels":["production"]}' }, description: "what is known there, as a JSON object. `time` is a moment, and each condition reckons with it in its own zone. The others are `repo.host`, `repo.owner`, `repo.name` and `repo.labels`. One that is left out is unknown. It needs `place`" }
       responses:
         "200":
           description: the merge with its origins
@@ -407,7 +411,7 @@ components:
     View:
       type: object
       additionalProperties: false
-      required: [groups, layers, merged, from]
+      required: [groups, layers, blocks, merged, from]
       properties:
         groups: { type: array, items: { type: string } }
         layers:
@@ -421,6 +425,23 @@ components:
               id: { type: string }
               version: { type: integer, minimum: 1 }
               sha384: { type: string }
+        blocks:
+          type: array
+          description: The layers with a condition, in their order. `layers` has the others
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, id, version, sha384, when]
+            properties:
+              source: { type: string }
+              id: { type: string }
+              version: { type: integer, minimum: 1 }
+              sha384: { type: string }
+              when: { type: object, description: "the condition: `zone` and `all`" }
+              applies: { type: boolean, description: there with `place` }
+              why: { type: string, enum: ["true", "unknown", "false"] }
+              unknown: { type: array, items: { type: string }, description: the facts that are missing for a yes or a no }
+              fault: { type: string, description: what is wrong with a condition that cannot be read }
         merged: { type: object, description: "`force`, `defaults` and `limits`, as in the signed answer" }
         from:
           type: array
@@ -431,7 +452,7 @@ components:
             properties:
               key: { type: string }
               part: { type: string, enum: [force, defaults, allow] }
-              layers: { type: array, items: { type: string }, description: the sources of the layers behind the value }
+              layers: { type: array, items: { type: string }, description: "the sources of the layers behind the value. That of a block has `#` and its id after it" }
     Live:
       type: object
       additionalProperties: false

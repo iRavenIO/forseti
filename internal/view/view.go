@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/iRavenIO/aviary/go/policy"
-	"github.com/iRavenIO/forseti/envelope"
 	"github.com/iRavenIO/forseti/internal/check"
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/forseti/internal/effective"
@@ -64,6 +63,10 @@ func (s *Views) view(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	at, err := placeOf(r.URL.Query())
+	if err != nil {
+		return err
+	}
 	state, err := s.State(ctx, kind)
 	if err != nil {
 		return err
@@ -81,7 +84,11 @@ func (s *Views) view(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	bases, merged, err := effective.Merge(&s.parsed, all)
+	pieces, err := s.parsed.Split(all)
+	if err != nil {
+		return err
+	}
+	layers, merged, err := effective.Merge(&s.parsed, pieces)
 	if errs.Is(err, "policy_conflict") {
 		s.Conflict(ctx, kind, func(ctx context.Context) (*domain.Conflict, error) {
 			return effective.InConflict(ctx, s.Store, &s.parsed, state, kind, of)
@@ -95,20 +102,33 @@ func (s *Views) view(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	blocks, applied, err := at.blocks(&s.parsed, pieces)
+	if err != nil {
+		return err
+	}
+	if len(applied) > 0 {
+		layers = append(layers, applied...)
+		// All blocks together have no conflict, so some of them have none.
+		if merged, err = policy.MergeLayers(layers...); err != nil {
+			return err
+		}
+	}
 	shown, err := effective.Shown(merged)
 	if err != nil {
 		return err
 	}
-	from, err := From(bases, merged)
+	from, err := From(layers, merged)
 	if err != nil {
 		return err
 	}
-	layers := []layer{}
-	for _, l := range all {
-		layers = append(layers, layer{envelope.GroupSource + l.Scope, l.ID, l.Version, l.SHA384})
+	bases := []layer{}
+	for _, l := range pieces {
+		if l.When == nil {
+			bases = append(bases, layerOf(l))
+		}
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	return httpx.JSON(w, http.StatusOK, map[string]any{"groups": of, "layers": layers, "merged": json.RawMessage(shown), "from": from})
+	return httpx.JSON(w, http.StatusOK, map[string]any{"groups": of, "layers": bases, "blocks": blocks, "merged": json.RawMessage(shown), "from": from})
 }
 
 // groupsOf gives the groups that are asked for, sorted: those of a user, or those that the request names.

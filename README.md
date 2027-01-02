@@ -62,6 +62,7 @@ Until `effective` has made the first key there is no key and no published record
 - `503 policy_behind`: the database holds less than what was published, or the published record cannot be read.
 - An answer lives for `forseti.effective.hours`. With its `ETag` in `If-None-Match` the route answers `304` in the first half of that time, as long as nothing changed, the setting too.
 - One user may ask 60 times a minute, all credentials together.
+- `layers` has the base of the installation and its blocks, then those of each group. A block has its condition in `when`.
 - `merged` is for display. `limits` in it is a list, because one key can have two. The conditions in `blocks` may narrow it further.
 
 ### Before and after a save
@@ -142,6 +143,15 @@ The first document is the base. After it come pairs, a condition and its policy,
 **A version only rises, and no route removes one.** So a mistyped number would use up all those below it for good. A save whose version is more than 1,000,000 above the highest one is refused with `409 version_jump`; `?accept=version_jump` confirms it. The first version can be any number, so versions made from a date work. Both words go together: `?accept=conflicts,version_jump`.
 
 `GET /forseti/v1/view/run?user=usr_...` shows what that person gets, and `?groups=grp_a,grp_b` what a person in these groups would get. It needs `forseti.effective.view`, which an admin has. `from` names the layers behind each key. When two of them make a value together, both are named. The view is not signed, and a place must not take it for an answer.
+
+`blocks` lists the blocks with their conditions, and the merge leaves them out. To see the merge for a case, name the place and what it knows:
+
+```sh
+curl -G "$ODIN_BASE_URL/forseti/v1/view/run" -H "Authorization: Bearer $TOKEN" -d groups=grp_a -d place=cluster \
+  --data-urlencode 'facts={"time":"2027-01-04T22:30:00+01:00","repo.labels":["production"]}'
+```
+
+Each block then says with `applies` and `why` whether it takes part. A fact that you leave out is unknown, and an unknown condition applies.
 
 To go back to an older version, save its content again under a higher `version`:
 

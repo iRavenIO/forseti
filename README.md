@@ -112,6 +112,7 @@ It saves nothing, and answers:
 - **The check works in pairs, and in each set of groups that Forseti has seen.** So three limits that overlap in pairs and have nothing in common together are found when somebody is in all three groups.
 - **How Forseti knows the sets.** It keeps no list of members. It learns a set when somebody with it fetches an answer, keeps it without the person, and forgets it 90 days after the last fetch. Each copy writes a set at most once an hour, so `count_day` can be too low.
 - The documents of removed groups do not count.
+- **A document can conflict with itself.** A profile that it forces can set a value that its own limit refuses, for example the profile `strict` beside a limit that allows only `blocked` as `run.network.mode`. No run could start with it. Nothing confirms such a save.
 
 A save runs the same check. When a document conflicts, it answers `409 policy_conflict` and saves nothing.
 

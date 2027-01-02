@@ -14,6 +14,7 @@ import (
 	"github.com/iRavenIO/forseti/internal/domain"
 	"github.com/iRavenIO/odin/pkg/ids"
 	"github.com/iRavenIO/odin/pkg/queue"
+	"github.com/iRavenIO/odin/pkg/rq"
 	"github.com/iRavenIO/odin/pkg/testkit"
 )
 
@@ -453,4 +454,25 @@ func TestAlerts_WhatTheQueueDidNotTakeIsToldByAnotherCopy(t *testing.T) {
 	tell()
 	sent(2, 1)
 	require.Empty(t, a.read(t, "SELECT key FROM forseti_alert"))
+}
+
+func TestSave_ADocumentThatBreaksItsOwnLimit(t *testing.T) {
+	a := serveDocuments(t)
+	owner := a.token(t, "owner")
+	broken := text(1, "force: { run: { profile: strict } }\nallow: { run.network.mode: [blocked] }\n")
+	for _, query := range []string{"", "?accept=conflicts", "?override=sets"} {
+		got := a.call(t, "PUT", theDocument+query, owner, broken, "If-None-Match", "*")
+		a.refused(t, got, 409, "policy_conflict")
+		require.Contains(t, string(got.body), `"allow.run.network.mode"`)
+	}
+	got := a.call(t, "POST", theDocument+"/check", owner, broken, "Content-Type", "application/yaml")
+	require.Equal(t, 200, got.status)
+	require.Contains(t, string(got.body), `"allow.run.network.mode"`)
+
+	// One that was saved before this check can be read and replaced.
+	require.Equal(t, 200, a.call(t, "PUT", theDocument, owner, text(1, ""), "If-None-Match", "*").status)
+	_, err := a.db.Exec(t.Context(), rq.Stmt{SQL: "UPDATE forseti_version SET bytes = ?, sha384 = ?", Args: []any{[]byte(broken), digestOf(broken)}})
+	require.NoError(t, err)
+	require.Equal(t, broken, string(a.call(t, "GET", theDocument, owner, "").body))
+	require.Equal(t, 200, a.call(t, "PUT", theDocument, owner, text(2, ""), "If-Match", `"1"`).status)
 }

@@ -288,10 +288,13 @@ The Go package [`envelope`](envelope) opens the signed answer. `envelope` itself
 
 | Function | What it gives |
 |---|---|
+| `Enabled` | Whether the installation has Forseti at all: on, off, or unknown |
 | `Open` | The checked layers of a new answer, on a cluster or on a device |
 | `Held` | On a device: the layers it took last, and since when they are expired |
 | `OpenRecord` | The documents of the installation, for work that no person starts |
 | `Follow` | Each new answer, seconds after a change |
+
+**Off is read, never guessed.** Only Odin says that there is no policy service, at `GET /odin/v1/products`. Then the place uses its own documents alone. An error there is "unknown", and the place starts no new work that needs a policy. An error of Forseti itself says nothing about it. That answer of Odin is not signed, so a device that had a policy tells the person when the server says that it has none any more.
 
 The answer is signed. The published record that `OpenRecord` reads is not: whoever can write the cache can change it, for example say that there is no document, or misspell `when` so that a layer with a condition is read as one without. So let only Odin's services write the cache.
 

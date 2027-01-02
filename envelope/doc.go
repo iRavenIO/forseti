@@ -26,6 +26,19 @@
 // A block may name a set of values. When two of them have no order, such as allowlist and agent-mcp of run.network.mode, a
 // run may end with either, also in place of a value for which nobody can say that it was more open.
 //
+// Forseti is optional in an installation. Enabled asks Odin whether it is there, and a client asks it before it starts work
+// that needs a policy:
+//
+//	What the place sees                            State          What the place does
+//	Odin answers false                             StateOff       Its own documents hold alone, as before Forseti
+//	Odin answers true                              StateOn        It needs an answer of Forseti, by the rules above
+//	Odin cannot be reached, answers an error, or
+//	something that cannot be read                  StateUnknown   It starts no new work that needs a policy
+//	Odin answers true, and Forseti answers an
+//	error or nothing                               StateOn        As with any missing answer: the held one, else no new work
+//
+// An error of Forseti's own address never means that it is off.
+//
 // Settings of the package fold beside this one does what the first paragraph says, folds the result with the settings of a
 // run, and checks it.
 //

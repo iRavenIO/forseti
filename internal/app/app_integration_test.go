@@ -256,46 +256,59 @@ func TestServices_StartReadyAndStopOnSIGTERM(t *testing.T) {
 }
 
 // The program odin of the same commit as the stack takes the declaration, shows it, and judges a new value by it.
-func TestSettings_OdinTakesThem(t *testing.T) {
-	s := prepare(t)
-	s.migrate(t)
+// odin makes the tables of the program odin, and gives a function that starts its service config. locked are the settings that
+// the deployment sets. ended is closed when the program ends.
+func (s *setup) odin(t *testing.T, issuer *testkit.Issuer) func(locked string) (r *running, ended chan struct{}) {
+	t.Helper()
 	s.noTablesOf(t, "odin")
 	entries := s.stack.Cache()
-	for _, name := range [][]string{{"brand"}, {"portal"}, {"settings", "odin"}, {"declared", "odin"}, {"declared", "forseti"}} {
+	for _, name := range [][]string{{"brand"}, {"portal"}, {"products"}, {"install"}, {"settings", "odin"}, {"declared", "odin"}, {"declared", "forseti"}} {
 		keepEntry(t, entries, cache.Key("odin", name...))
 	}
-	// Nothing stands in for Odin here: without its answer the service does not become ready.
-	require.NoError(t, entries.Del(t.Context(), cache.Key("odin", "settings", "forseti")))
-
 	program := filepath.Join(t.TempDir(), "odin")
 	build := exec.Command("go", "build", "-o", program, "./cmd/odin")
 	build.Dir = filepath.Dir(filepath.Dir(s.stack.KeyServiceTokenFile()))
 	out, err := build.CombinedOutput()
 	require.NoError(t, err, string(out))
-	owner := testkit.NewIssuer(t, entries, clock.System{})
-	owner.Tenant = s.stack.Tenant
-	env := append(slices.Clone(s.env), "ODIN_BASE_URL="+owner.Base, "ODIN_ODIN_DB_URL="+s.stack.Var("ODIN_ODIN_DB_URL"),
+	env := append(slices.Clone(s.env), "ODIN_BASE_URL="+issuer.Base, "ODIN_ODIN_DB_URL="+s.stack.Var("ODIN_ODIN_DB_URL"),
 		"ODIN_KEYSERVICE_TOKEN_FILE="+s.stack.KeyServiceTokenFile())
 	migrate := exec.Command(program, "migrate")
 	migrate.Env = env
 	out, err = migrate.CombinedOutput()
 	require.NoError(t, err, string(out))
-	var odin *running
-	ended := make(chan struct{})
-	// This runs after odin was stopped, so its output is whole.
-	t.Cleanup(func() {
-		if odin != nil && t.Failed() {
-			<-ended
-			t.Logf("odin said:\n%s%s", odin.log.String(), odin.faults.String())
-		}
-	})
-	odin = start(t, program, "config", env)
-	go func() {
-		defer close(ended)
-		for odin.lines.Scan() {
-			odin.log.WriteString(odin.lines.Text() + "\n")
-		}
-	}()
+	return func(locked string) (*running, chan struct{}) {
+		t.Helper()
+		file := filepath.Join(t.TempDir(), "locked.json")
+		require.NoError(t, os.WriteFile(file, []byte(locked), 0o600))
+		var r *running
+		ended := make(chan struct{})
+		// This runs after odin was stopped, so its output is whole.
+		t.Cleanup(func() {
+			if r != nil && t.Failed() {
+				<-ended
+				t.Logf("odin said:\n%s%s", r.log.String(), r.faults.String())
+			}
+		})
+		r = start(t, program, "config", append(slices.Clone(env), "ODIN_LOCKED_SETTINGS_FILE="+file))
+		go func() {
+			defer close(ended)
+			for r.lines.Scan() {
+				r.log.WriteString(r.lines.Text() + "\n")
+			}
+		}()
+		return r, ended
+	}
+}
+
+func TestSettings_OdinTakesThem(t *testing.T) {
+	s := prepare(t)
+	s.migrate(t)
+	owner := testkit.NewIssuer(t, s.stack.Cache(), clock.System{})
+	owner.Tenant = s.stack.Tenant
+	run := s.odin(t, owner)
+	// Nothing stands in for Odin here: without its answer the service does not become ready.
+	require.NoError(t, s.stack.Cache().Del(t.Context(), cache.Key("odin", "settings", "forseti")))
+	odin, ended := run("{}")
 
 	r := start(t, s.program, keeping, s.as(keeping))
 	// Without odin the service would never become ready: it is ended then, and the test fails.

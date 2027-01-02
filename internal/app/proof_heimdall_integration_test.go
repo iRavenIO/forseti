@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -130,34 +131,45 @@ func (in *installation) through(t *testing.T, client, email, scopes string) stri
 	return in.browser().send(t, r, 200).text("access_token")
 }
 
-// installed starts Heimdall and makes its first owner.
-func installed(t *testing.T, a *api) (in *installation, owner string) {
+// frontOf is a proxy. serviceOf names the service for the parts of a path, and put gives a service its address, or takes it away.
+func frontOf(t *testing.T, serviceOf func(parts []string) string) (base string, put func(service, address string)) {
 	t.Helper()
 	var behind sync.Map
-	front := httptest.NewServer(&httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
-		parts := strings.SplitN(r.In.URL.Path, "/", 5)
-		service := "auth"
-		switch {
-		case parts[1] == "forseti":
-			service = answering
-		case len(parts) > 3 && parts[3] == "keys":
-			service = "keys"
-		case len(parts) > 3 && slices.Contains([]string{"clients", "groups", "users"}, parts[3]):
-			service = "members"
-		}
-		if to, found := behind.Load(service); found {
+	front := httptest.NewServer(&httputil.ReverseProxy{ErrorLog: log.New(io.Discard, "", 0), Rewrite: func(r *httputil.ProxyRequest) {
+		if to, found := behind.Load(serviceOf(strings.SplitN(r.In.URL.Path, "/", 5))); found {
 			r.SetURL(to.(*url.URL))
 		}
 		r.Out.Host = r.In.Host
 		r.Out.Header["X-Forwarded-For"] = r.In.Header["X-Forwarded-For"]
 	}})
 	t.Cleanup(front.Close)
-	in = &installation{base: front.URL, password: ids.New("pass")}
-	put := func(service, address string) {
+	return front.URL, func(service, address string) {
+		t.Helper()
+		if address == "" {
+			behind.Delete(service)
+			return
+		}
 		u, err := url.Parse(address)
 		require.NoError(t, err)
 		behind.Store(service, u)
 	}
+}
+
+// installed starts Heimdall and makes its first owner.
+func installed(t *testing.T, a *api) (in *installation, owner string) {
+	t.Helper()
+	front, put := frontOf(t, func(parts []string) string {
+		switch {
+		case parts[1] == "forseti":
+			return answering
+		case len(parts) > 3 && parts[3] == "keys":
+			return "keys"
+		case len(parts) > 3 && slices.Contains([]string{"clients", "groups", "users"}, parts[3]):
+			return "members"
+		}
+		return "auth"
+	})
+	in = &installation{base: front, password: ids.New("pass")}
 
 	entry, code := cache.Key("odin", "install"), ids.New("code")
 	keepEntry(t, a.cache, entry)

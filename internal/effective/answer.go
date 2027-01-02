@@ -44,6 +44,9 @@ type Answers struct {
 	Hours func() int64
 	// Conflict is told when a person gets no answer because two documents conflict. again asks whether they still do.
 	Conflict func(ctx context.Context, kind string, again func(ctx context.Context) (*domain.Conflict, error))
+	// Waits holds the requests that ask for it, each for at most WaitSeconds.
+	Waits       *Waits
+	WaitSeconds func() int64
 	// Seen is told of each fetch with the groups of the person, and of no person.
 	Seen func(ctx context.Context, kind string, groups []string)
 
@@ -67,34 +70,58 @@ func (a *Answers) answer(w http.ResponseWriter, r *http.Request) error {
 	if err := a.count(ctx, c.User); err != nil {
 		return err
 	}
-	hours := a.Hours()
-	life := time.Duration(hours) * time.Hour
-	// The life is a part of the state: an answer that was made for a shorter one ends before half of the new one is over.
-	of := append(slices.Clone(groups), "hours:"+strconv.FormatInt(hours, 10))
-	s, err := a.sign(ctx, kind, c.User, groups, life)
-	if err == nil || errs.Is(err, "policy_conflict") {
-		a.Seen(ctx, kind, groups)
-	}
-	if err != nil {
-		return err
-	}
 	h := w.Header()
-	h.Set("Cache-Control", "private, no-cache")
-	h.Set("Vary", "Authorization, Odin-User")
-	// The answer was made all the same, so a 304 has passed every check that a full answer passes. It names the tag that the
-	// client has: a new one would name a later time than the answer that the client holds.
-	for tag := range strings.SplitSeq(strings.Join(r.Header.Values("If-None-Match"), ","), ",") {
-		if signed.NotModified(tag, s.at, life, s.kid, s.epoch, s.seq, of) {
-			h.Set("ETag", strings.TrimPrefix(strings.TrimSpace(tag), "W/"))
-			w.WriteHeader(http.StatusNotModified)
+	wait := waitOf(r.Header, a.WaitSeconds)
+	for {
+		hours := a.Hours()
+		life := time.Duration(hours) * time.Hour
+		// The life is a part of the state: an answer that was made for a shorter one ends before half of the new one is over.
+		of := append(slices.Clone(groups), "hours:"+strconv.FormatInt(hours, 10))
+		s, err := a.sign(ctx, kind, c.User, groups, life)
+		if err == nil || errs.Is(err, "policy_conflict") {
+			a.Seen(ctx, kind, groups)
+		}
+		if err != nil {
+			return err
+		}
+		h.Set("Cache-Control", "private, no-cache")
+		h.Set("Vary", "Authorization, Odin-User")
+		// The answer was made all the same, so a 304 has passed every check that a full answer passes. It names the tag that
+		// the client has: a new one would name a later time than the answer that the client holds.
+		held := ""
+		for tag := range strings.SplitSeq(strings.Join(r.Header.Values("If-None-Match"), ","), ",") {
+			if signed.NotModified(tag, s.at, life, s.kid, s.epoch, s.seq, of) {
+				held = strings.TrimPrefix(strings.TrimSpace(tag), "W/")
+				break
+			}
+		}
+		if held == "" {
+			h.Set("ETag", signed.ETag(s.kid, s.epoch, s.seq, of, s.at.Unix()))
+			h.Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(s.document)
 			return nil
 		}
+		if wait > 0 {
+			s.document = nil
+			end, waited := a.Waits.Hold(ctx, c.User, s.epoch, s.seq, wait)
+			wait = 0
+			if waited {
+				h.Set("Preference-Applied", "wait")
+			}
+			switch end {
+			case changed:
+				continue
+			case stale:
+				return errs.New("credential_stale")
+			case cut:
+				return nil
+			}
+		}
+		h.Set("ETag", held)
+		w.WriteHeader(http.StatusNotModified)
+		return nil
 	}
-	h.Set("ETag", signed.ETag(s.kid, s.epoch, s.seq, of, s.at.Unix()))
-	h.Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(s.document)
-	return nil
 }
 
 type signedAnswer struct {

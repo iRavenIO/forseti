@@ -147,6 +147,7 @@ type program struct {
 	clock    clock.Clock
 	keys     effective.Keys
 	reads    effective.Reads
+	waits    effective.Waits
 	reader   atomic.Pointer[keeper.Reader]
 	behind   alerts.Standing
 	book     alerts.Book
@@ -189,6 +190,8 @@ func (p *program) connect() {
 	p.book.Table, p.book.Alerts, p.book.Clock = p.store(), alerts.Alerts{Queue: p.queue}, p.clock
 	p.keys.Store, p.keys.Queue, p.keys.Clock = p.store(), p.queue, p.clock
 	p.reads = p.store()
+	p.waits.Cache, p.waits.Clock = p.cache, p.clock
+	p.waits.Most = func() int64 { return p.settings.Int("forseti.effective.waiters") }
 }
 
 func (p *program) close() {
@@ -396,6 +399,7 @@ func (p *program) router() *authz.Router {
 		p.keys.Routes(rt)
 		answers := &effective.Answers{Keys: &p.keys, Store: p.reads, Cache: p.cache, Clock: p.clock,
 			Hours: func() int64 { return p.settings.Int("forseti.effective.hours") }, Conflict: p.book.Found,
+			Waits: &p.waits, WaitSeconds: func() int64 { return p.settings.Int("forseti.effective.wait_seconds") },
 			Seen: (&sets.Seen{Table: p.store(), Clock: p.clock}).Note}
 		answers.Routes(rt)
 	}
@@ -430,6 +434,22 @@ func (p *program) followUsers(ctx context.Context) {
 		case <-ctx.Done():
 		case <-time.After(checkEvery):
 		}
+	}
+}
+
+// followChanges tells the waiting requests of this copy what the events say, until ctx ends. Every copy hears each event.
+func (p *program) followChanges(ctx context.Context, work *sync.WaitGroup) {
+	for subject, h := range map[string]func(queue.Message){
+		documents.Changed: p.waits.Hint, effective.EpochChanged: p.waits.Hint, alerts.UserUpdated: p.waits.UserChanged,
+	} {
+		work.Go(func() {
+			for ctx.Err() == nil && p.queue.Follow(ctx, subject, h) != nil {
+				select {
+				case <-ctx.Done():
+				case <-time.After(checkEvery):
+				}
+			}
+		})
 	}
 }
 
@@ -470,6 +490,10 @@ func (p *program) serve(ctx context.Context) error {
 	if p.service == keeping {
 		p.followGroups(background, &work)
 		work.Go(func() { p.followUsers(background) })
+	}
+	if p.service == answering {
+		p.followChanges(background, &work)
+		work.Go(func() { p.waits.Run(background) })
 	}
 	again := &documents.Pass{Write: p.pass, Clock: p.clock}
 	work.Go(func() { again.Run(background) })
@@ -526,6 +550,8 @@ func (p *program) serve(ctx context.Context) error {
 	}
 
 	stopping.Store(true)
+	// Who waits asks again after a random time, and mostly another copy.
+	p.waits.Close()
 	<-time.After(drainFor) // the entry stops sending requests here once /readyz fails
 	end, cancel := context.WithTimeout(background, finishIn)
 	defer cancel()

@@ -13,6 +13,7 @@ func init() {
 	errs.Register("version_jump", 409, "The version is far above every version before it. Those numbers can never be used again. Confirm it if it is meant.")
 	errs.Register("version_required", 428, "The header If-Match must name the version that was read, or If-None-Match must be * for the first save.")
 	errs.Register("policy_not_ready", 503, "Forseti is not ready yet. This does not mean that there is no policy.")
+	errs.Register("credential_stale", 412, "The groups of this user changed. Renew the credential, then ask again.")
 	errs.Register("policy_behind", 503, "The database holds less than what was published. It came back from a backup, and an owner has to start a new epoch.")
 	errs.Register("policy_conflict", 409, "Two policies cannot hold together. One of the two documents has to change.")
 	errs.Register("documents_busy", 503, "Other documents were saved again and again while this one was checked. Nothing was saved. Send it again.")
